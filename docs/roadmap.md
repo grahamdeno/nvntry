@@ -46,6 +46,8 @@ Newest first. Refined decisions only, never Graham's own words. Discovery decisi
 
 | Date | Decision | Why |
 |---|---|---|
+| 10 Dec 2026 | Second test build: room scan into the floor plan with appliances and a 3D model, first house walk, label scan, all-upkeep list, edit upkeep, Undo, work history, and the fixes from Fable's audit | Graham found build 1001 not useful; Fable's audit set the order |
+| 10 Dec 2026 | iCloud sync is not claimed in test builds until the CloudKit Production schema is deployed (needs one development build, then a console deploy) | Fable audit finding 2 |
 | 10 Dec 2026 | Build the first test build in NVNTRY Product (Opus), skipping shaped Ready stories, the Sonnet build and a separate code review for this build; the review happens before 1.0 scope freezes | Graham's call, to get the app on his phone sooner |
 | 10 Dec 2026 | First test build scope: home drawing (dollhouse) from starter spaces, spaces and things, upkeep with Done and Later, work log and cost, components and parts, "Owned before", local reminders, iCloud sync, CSV export, first-run checklist | The core loop first; the other epics follow in later test builds of the same release |
 | 10 Dec 2026 | Design direction: "The house is the home screen" (3D floor plan with status, one task in a glass panel) | Picked over Blueprint, Workshop, Calm Home and Pure Apple |
