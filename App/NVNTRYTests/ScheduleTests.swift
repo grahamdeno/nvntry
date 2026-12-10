@@ -71,3 +71,48 @@ final class ScheduleTests: XCTestCase {
         }
     }
 }
+
+final class WalkAndLabelTests: XCTestCase {
+    func testDontKnowPutsItOnTodaysList() {
+        let now = Date()
+        let last = LastDoneAnswer.dontKnow.lastDone(intervalMonths: 3, now: now)
+        let due = Schedule.nextDue(lastDone: last, months: 3)
+        XCTAssertGreaterThanOrEqual(Schedule.state(nextDue: due, now: now).rawValue, DueState.due.rawValue)
+    }
+
+    func testThisMonthIsNotDue() {
+        let now = Date()
+        let last = LastDoneAnswer.thisMonth.lastDone(intervalMonths: 6, now: now)
+        XCTAssertEqual(Schedule.state(nextDue: Schedule.nextDue(lastDone: last, months: 6), now: now), .ok)
+    }
+
+    func testOverAYearMakesYearlyTaskOverdue() {
+        let now = Date()
+        let last = LastDoneAnswer.overAYearAgo.lastDone(intervalMonths: 12, now: now)
+        XCTAssertEqual(Schedule.state(nextDue: Schedule.nextDue(lastDone: last, months: 12), now: now), .overdue)
+    }
+
+    func testFarDatesSayDue() {
+        let now = Date()
+        let far = Calendar.current.date(byAdding: .month, value: 3, to: now)!
+        XCTAssertTrue(Schedule.dueText(nextDue: far, now: now).hasPrefix("Due "))
+    }
+
+    func testLabelCleaning() {
+        XCTAssertEqual(LabelScanner.cleanValue("Model No. WRF555SDFZ"), "WRF555SDFZ")
+        XCTAssertEqual(LabelScanner.cleanValue("Serial: K12345678"), "K12345678")
+        XCTAssertEqual(LabelScanner.cleanValue("S/N 9XY77"), "9XY77")
+        XCTAssertEqual(LabelScanner.guessField(for: "SERIAL NO K1"), .serial)
+        XCTAssertEqual(LabelScanner.guessField(for: "Model WRF"), .model)
+        XCTAssertNil(LabelScanner.guessField(for: "Whirlpool"))
+    }
+
+    func testReminderForOverdueIsNextNineAM() {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(identifier: "America/New_York")!
+        let now = cal.date(from: DateComponents(year: 2026, month: 12, day: 10, hour: 17))!
+        let due = cal.date(from: DateComponents(year: 2026, month: 12, day: 1, hour: 12))!
+        let when = Notifications.reminderDate(for: due, now: now, calendar: cal)
+        XCTAssertEqual(cal.dateComponents([.month, .day, .hour], from: when), DateComponents(month: 12, day: 11, hour: 9))
+    }
+}

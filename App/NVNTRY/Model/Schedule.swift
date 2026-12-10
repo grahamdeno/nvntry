@@ -41,7 +41,34 @@ enum Schedule {
         if days <= soonDays { return "In \(days) days" }
         var style = Date.FormatStyle.dateTime.month(.wide).day()
         style.calendar = calendar
-        return nextDue.formatted(style)
+        style.timeZone = calendar.timeZone
+        return "Due " + nextDue.formatted(style)
+    }
+}
+
+/// Answers from the house walk: roughly when an upkeep was last done.
+enum LastDoneAnswer: CaseIterable {
+    case thisMonth, fewMonthsAgo, overAYearAgo, dontKnow
+
+    var label: String {
+        switch self {
+        case .thisMonth: return "This month"
+        case .fewMonthsAgo: return "A few months ago"
+        case .overAYearAgo: return "Over a year ago"
+        case .dontKnow: return "I don't know"
+        }
+    }
+
+    /// "Don't know" means it should be checked now, so it lands on today's list.
+    func lastDone(intervalMonths: Int, now: Date = Date(), calendar: Calendar = .current) -> Date {
+        let months: Int
+        switch self {
+        case .thisMonth: months = 0
+        case .fewMonthsAgo: months = 3
+        case .overAYearAgo: months = 13
+        case .dontKnow: months = max(intervalMonths, 1)
+        }
+        return calendar.date(byAdding: .month, value: -months, to: now) ?? now
     }
 }
 

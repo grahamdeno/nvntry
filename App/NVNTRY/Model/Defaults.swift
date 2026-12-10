@@ -80,6 +80,21 @@ enum Defaults {
         Category(name: "Vehicle", space: "Garage", lifeYears: 0, upkeeps: [
             StarterUpkeep(title: "Oil change", months: 6, detail: "Or by miles, whichever comes first. Check your manual."),
         ], houseOnly: true, onByDefault: true),
+        Category(name: "Range and oven", space: "Kitchen", lifeYears: 15, upkeeps: [
+            StarterUpkeep(title: "Clean the oven", months: 6, detail: ""),
+        ], houseOnly: false, onByDefault: false),
+        Category(name: "Sink", space: "Kitchen", lifeYears: 0, upkeeps: [
+            StarterUpkeep(title: "Check under the sink for leaks", months: 6, detail: ""),
+        ], houseOnly: false, onByDefault: false),
+        Category(name: "Toilet", space: "Bath", lifeYears: 0, upkeeps: [
+            StarterUpkeep(title: "Check the toilet for leaks", months: 12, detail: "A running toilet wastes water; check the flapper."),
+        ], houseOnly: false, onByDefault: false),
+        Category(name: "Tub or shower", space: "Bath", lifeYears: 0, upkeeps: [
+            StarterUpkeep(title: "Check the caulk around the tub", months: 12, detail: "Re-caulk where it has cracked or peeled."),
+        ], houseOnly: false, onByDefault: false),
+        Category(name: "Fireplace", space: "Living", lifeYears: 0, upkeeps: [
+            StarterUpkeep(title: "Chimney inspection", months: 12, detail: "Before the first fire of the season."),
+        ], houseOnly: false, onByDefault: false),
         Category(name: "Gutters", space: "Outside", lifeYears: 20, upkeeps: [
             StarterUpkeep(title: "Clean the gutters", months: 6, detail: ""),
         ], houseOnly: true, onByDefault: true),
