@@ -189,7 +189,10 @@ enum Actions {
             let name = room.name.trimmingCharacters(in: .whitespaces).isEmpty ? "Room" : room.name
             let space: Space
             // Each existing space matches at most one scanned room, so two rooms never land in one space.
-            if let match = existing.first(where: { same($0.name, name) && !used.contains($0.persistentModelID) }) {
+            // On another floor, rooms already on the drawing are never reused, so an upstairs Bath stays separate.
+            if let match = existing.first(where: {
+                same($0.name, name) && !used.contains($0.persistentModelID) && !(anotherFloor && $0.isOnPlan)
+            }) {
                 space = match
                 used.insert(match.persistentModelID)
             } else {
@@ -210,8 +213,9 @@ enum Actions {
                 }
                 if already { continue }
                 // A starter thing of the same kind in a room that wasn't scanned moves here, instead of a second copy.
-                if !thing.category.isEmpty,
-                   let starter = unscanned.flatMap({ $0.activeItems }).first(where: { $0.category == thing.category && $0.space != space }) {
+                if !anotherFloor, !thing.category.isEmpty,
+                   let starter = unscanned.filter({ !$0.isOnPlan }).flatMap({ $0.activeItems })
+                       .first(where: { $0.category == thing.category && $0.space != space }) {
                     starter.space = space
                 } else {
                     addThing(name: thing.name, category: thing.category, to: space, in: context)
