@@ -61,7 +61,7 @@ Newest first. Refined decisions only, never Graham's own words. Discovery decisi
 
 - **1.0:** not yet planned. Candidate items: E1 to E9.
 - **Purchases approved:** none.
-- **Go-aheads:** none.
+- **Go-aheads:** test build: 1.0 from b77131b, 10 Dec 2026 (Graham: "go ahead and get it in TestFlight").
 
 ## Dated checks
 
