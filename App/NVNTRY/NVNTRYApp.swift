@@ -7,6 +7,16 @@ struct NVNTRYApp: App {
 
     init() {
         let schema = Schema([Place.self, Space.self, Item.self, Upkeep.self, WorkLog.self])
+        // Unit tests run unsigned, without iCloud entitlements: use a store in memory only.
+        if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil {
+            let memory = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)
+            do {
+                container = try ModelContainer(for: schema, configurations: memory)
+            } catch {
+                fatalError("NVNTRY could not open its test store: \(error)")
+            }
+            return
+        }
         let cloud = ModelConfiguration(schema: schema, cloudKitDatabase: .private("iCloud.com.grahamdeno.nvntry"))
         if let made = try? ModelContainer(for: schema, configurations: cloud) {
             container = made
