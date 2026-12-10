@@ -100,9 +100,13 @@ struct EditUpkeepSheet: View {
             }
             .confirmationDialog("Delete \(upkeep.title)?", isPresented: $confirmDelete, titleVisibility: .visible) {
                 Button("Delete", role: .destructive) {
-                    context.delete(upkeep)
-                    Actions.save(context)
+                    let doomed = upkeep
                     dismiss()
+                    Task { @MainActor in
+                        try? await Task.sleep(for: .milliseconds(400))
+                        context.delete(doomed)
+                        Actions.save(context)
+                    }
                 }
             } message: {
                 Text("Work you logged for it stays in the history.")
@@ -114,6 +118,8 @@ struct EditUpkeepSheet: View {
 /// The first house walk: one quick question per upkeep, so day one has real work in it.
 /// "I don't know" puts it on today's list to check.
 struct HouseWalkView: View {
+    /// After a scan, only things added in the last few minutes are asked about.
+    var onlyRecent = false
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     @AppStorage("needsHouseWalk") private var needsHouseWalk = false
@@ -184,7 +190,10 @@ struct HouseWalkView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Finish later") { dismiss() }
+                    Button("Finish later") {
+                        needsHouseWalk = false
+                        dismiss()
+                    }
                 }
                 if current != nil {
                     ToolbarItem(placement: .confirmationAction) {
@@ -195,8 +204,9 @@ struct HouseWalkView: View {
             .sheet(item: $scanningItem) { LabelScanSheet(item: $0) }
             .onAppear {
                 if order.isEmpty {
+                    let cutoff = Date().addingTimeInterval(-900)
                     order = upkeeps
-                        .filter { $0.isActive }
+                        .filter { $0.isActive && (!onlyRecent || ($0.item?.createdAt ?? .distantPast) > cutoff) }
                         .sorted {
                             ($0.item?.homeSpace?.sortIndex ?? 0, $0.item?.name ?? "", $0.title) <
                                 ($1.item?.homeSpace?.sortIndex ?? 0, $1.item?.name ?? "", $1.title)

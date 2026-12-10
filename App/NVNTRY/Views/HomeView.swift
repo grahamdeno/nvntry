@@ -9,6 +9,7 @@ struct HomeView: View {
     @State private var showAdd = false
     @State private var showScan = false
     @State private var showWalk = false
+    @State private var walkOnlyRecent = false
     @State private var showModel = false
     @State private var hasModel = ScanMapping.hasModel
 
@@ -89,7 +90,9 @@ struct HomeView: View {
                 }
             }
             .fullScreenCover(isPresented: $showScan, onDismiss: afterScan) { RoomScanView() }
-            .fullScreenCover(isPresented: $showWalk) { HouseWalkView() }
+            .fullScreenCover(isPresented: $showWalk, onDismiss: { walkOnlyRecent = false }) {
+                HouseWalkView(onlyRecent: walkOnlyRecent)
+            }
             .navigationDestination(for: Space.self) { SpaceView(space: $0) }
             .navigationDestination(for: Item.self) { ThingDetailView(item: $0) }
             .navigationDestination(for: Route.self) { route in
@@ -107,8 +110,8 @@ struct HomeView: View {
     private func afterScan() {
         hasModel = ScanMapping.hasModel
         // After a scan, walk the new things so each gets a real last-done date.
-        if upkeeps.contains(where: { $0.isActive && abs($0.lastDone.timeIntervalSinceNow) < 600 }) {
-            needsHouseWalk = true
+        if upkeeps.contains(where: { $0.isActive && ($0.item?.createdAt ?? .distantPast) > Date().addingTimeInterval(-900) }) {
+            walkOnlyRecent = true
             showWalk = true
         }
     }

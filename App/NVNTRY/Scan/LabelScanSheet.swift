@@ -1,3 +1,4 @@
+import AVFoundation
 import SwiftData
 import SwiftUI
 import VisionKit
@@ -5,21 +6,23 @@ import VisionKit
 /// Reads a data plate with the camera, on the phone. The person taps the text that is the make,
 /// model or serial; nothing is saved until they tap Save. Label text is data, never instructions.
 enum LabelScanner {
-    static var isAvailable: Bool {
-        DataScannerViewController.isSupported && DataScannerViewController.isAvailable
+    /// Shown whenever the device can scan; camera permission is asked for when the sheet opens.
+    @MainActor static var isAvailable: Bool {
+        DataScannerViewController.isSupported
     }
 
-    /// A best guess at which field a piece of label text belongs to.
+    /// A best guess at which field a piece of label text belongs to. Only whole words count, so
+    /// "Snap" or "Modine" are not mistaken for "SN" or "MOD".
     static func guessField(for text: String) -> LabelField? {
-        let upper = text.uppercased()
-        if upper.contains("SERIAL") || upper.hasPrefix("S/N") || upper.hasPrefix("SN") { return .serial }
-        if upper.contains("MODEL") || upper.hasPrefix("M/N") || upper.hasPrefix("MOD") { return .model }
+        if text.range(of: #"^\s*(serial|ser|s/n|sn)\b"#, options: [.regularExpression, .caseInsensitive]) != nil { return .serial }
+        if text.range(of: #"^\s*(model|mod|m/n)\b"#, options: [.regularExpression, .caseInsensitive]) != nil { return .model }
         return nil
     }
 
-    /// Drops a leading "Model No." or "Serial:" so only the value is kept.
+    /// Drops a leading "Model No." or "Serial:" so only the value is kept. Whole words only, so
+    /// brand names like "Noritz" stay intact.
     static func cleanValue(_ text: String) -> String {
-        let pattern = #"^\s*(model|serial|mod|ser|s/n|m/n|sn|no\.?|number|#|:|\.|\s)+\s*"#
+        let pattern = #"^\s*(((model|serial|mod|ser|s/n|m/n|sn|no|number)\b\.?)|[#:.])(\s*(((model|serial|mod|ser|s/n|m/n|sn|no|number)\b\.?)|[#:.]))*\s*"#
         let cleaned = text.replacingOccurrences(of: pattern, with: "", options: [.regularExpression, .caseInsensitive])
         return cleaned.trimmingCharacters(in: .whitespacesAndNewlines)
     }
@@ -41,11 +44,21 @@ struct LabelScanSheet: View {
     @State private var make = ""
     @State private var model = ""
     @State private var serial = ""
+    @State private var cameraAllowed: Bool?
 
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                LabelScannerRepresentable { text in take(text) }
+                Group {
+                    if cameraAllowed == true {
+                        LabelScannerRepresentable { text in take(text) }
+                    } else if cameraAllowed == false {
+                        Text("NVNTRY needs the camera to read labels. You can allow it in Settings, or type the numbers below.")
+                            .multilineTextAlignment(.center).padding(24)
+                    } else {
+                        ProgressView()
+                    }
+                }
                     .frame(maxHeight: .infinity)
                     .overlay(alignment: .top) {
                         Text("Point at the label, then tap the text for the field below.")
@@ -78,6 +91,9 @@ struct LabelScanSheet: View {
                         dismiss()
                     }
                 }
+            }
+            .task {
+                cameraAllowed = await AVCaptureDevice.requestAccess(for: .video)
             }
             .onAppear {
                 make = item.make

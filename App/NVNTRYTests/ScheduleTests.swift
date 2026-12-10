@@ -116,3 +116,11 @@ final class WalkAndLabelTests: XCTestCase {
         XCTAssertEqual(cal.dateComponents([.month, .day, .hour], from: when), DateComponents(month: 12, day: 11, hour: 9))
     }
 }
+
+final class LabelBrandTests: XCTestCase {
+    func testBrandNamesSurvive() {
+        XCTAssertEqual(LabelScanner.cleanValue("Noritz"), "Noritz")
+        XCTAssertEqual(LabelScanner.cleanValue("Modine"), "Modine")
+        XCTAssertNil(LabelScanner.guessField(for: "Snap-on"))
+    }
+}

@@ -164,14 +164,20 @@ enum ScanMapping {
 
     static func drafts(from rooms: [CapturedRoom]) -> [ScannedRoom] {
         let rects = ScanGeometry.footprints(rooms: rooms.map(walls))
+        var nameCounts: [String: Int] = [:]
         return rooms.enumerated().map { index, room in
-            var things: [ScannedThing] = []
+            var found: [ScannedThing] = []
             for object in room.objects {
-                for thing in things(for: object.category) where !things.contains(where: { $0.name == thing.name }) {
-                    things.append(thing)
+                for thing in ScanMapping.things(for: object.category) where !found.contains(where: { $0.name == thing.name }) {
+                    found.append(thing)
                 }
             }
-            return ScannedRoom(name: suggestedName(for: room, index: index), rect: rects[index], things: things)
+            // Two bedrooms become "Bedroom" and "Bedroom 2", so neither overwrites the other.
+            let base = suggestedName(for: room, index: index)
+            let count = (nameCounts[base] ?? 0) + 1
+            nameCounts[base] = count
+            let name = count == 1 ? base : "\(base) \(count)"
+            return ScannedRoom(name: name, rect: rects[index], things: found)
         }
     }
 
@@ -198,7 +204,8 @@ struct RoomScanView: View {
     @State private var drafts: [ScannedRoom]?
     @State private var saved: [CapturedRoom] = ScanStore.load()
     @State private var confirmCancel = false
-    @State private var scannedBefore = ScanMapping.hasModel
+    @State private var confirmStartOver = false
+    @State private var scannedBefore = UserDefaults.standard.bool(forKey: "hasSavedScan")
 
     var body: some View {
         Group {
@@ -250,11 +257,16 @@ struct RoomScanView: View {
                     Text("Review and save them").font(.headline).frame(maxWidth: .infinity, minHeight: 44)
                 }
                 .buttonStyle(.borderedProminent)
-                Button("Start a new scan") {
-                    ScanStore.clear()
-                    saved = []
-                }
-                .frame(minHeight: 44)
+                Button("Start a new scan") { confirmStartOver = true }
+                    .frame(minHeight: 44)
+                    .confirmationDialog("Throw away the saved rooms?", isPresented: $confirmStartOver, titleVisibility: .visible) {
+                        Button("Throw away and start over", role: .destructive) {
+                            ScanStore.clear()
+                            saved = []
+                        }
+                    } message: {
+                        Text("The \(saved.count) room\(saved.count == 1 ? "" : "s") you scanned will be gone.")
+                    }
                 Button("Close") { dismiss() }.frame(minHeight: 44)
             }
             .padding(32)

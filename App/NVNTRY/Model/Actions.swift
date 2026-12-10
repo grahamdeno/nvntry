@@ -181,12 +181,17 @@ enum Actions {
                 space.planH = 0
             }
         }
+        // Spaces that no scanned room matches by name: their things can move into the scanned rooms.
+        let unscanned = existing.filter { space in !rooms.contains(where: { same($0.name, space.name) }) }
+        var used = Set<PersistentIdentifier>()
         var nextIndex = (existing.map { $0.sortIndex }.max() ?? 0) + 1
         for room in rooms {
             let name = room.name.trimmingCharacters(in: .whitespaces).isEmpty ? "Room" : room.name
             let space: Space
-            if let match = existing.first(where: { same($0.name, name) }) {
+            // Each existing space matches at most one scanned room, so two rooms never land in one space.
+            if let match = existing.first(where: { same($0.name, name) && !used.contains($0.persistentModelID) }) {
                 space = match
+                used.insert(match.persistentModelID)
             } else {
                 space = Space(name: name, sortIndex: nextIndex)
                 nextIndex += 1
@@ -203,9 +208,17 @@ enum Actions {
                 let already = space.activeItems.contains {
                     same($0.name, thing.name) || (!thing.category.isEmpty && $0.category == thing.category)
                 }
-                if !already { addThing(name: thing.name, category: thing.category, to: space, in: context) }
+                if already { continue }
+                // A starter thing of the same kind in a room that wasn't scanned moves here, instead of a second copy.
+                if !thing.category.isEmpty,
+                   let starter = unscanned.flatMap({ $0.activeItems }).first(where: { $0.category == thing.category && $0.space != space }) {
+                    starter.space = space
+                } else {
+                    addThing(name: thing.name, category: thing.category, to: space, in: context)
+                }
             }
         }
+        UserDefaults.standard.set(true, forKey: "hasSavedScan")
         save(context)
     }
 
