@@ -1,6 +1,6 @@
 # NVNTRY roadmap
 
-The running plan for NVNTRY. It follows Graham's playbook (grahamdeno/playbook, version 1.4.0): the process, roles,
+The running plan for NVNTRY. It follows Graham's playbook (grahamdeno/playbook, version 1.5.0): the process, roles,
 rules and item format live there and aren't repeated here. This file holds what's specific to NVNTRY: where things
 stand, decisions, the backlog and what shipped. The product plan is docs/plan.md.
 
@@ -11,11 +11,11 @@ stand, decisions, the backlog and what shipped. The product plan is docs/plan.md
 - **Claude project:** "App | NVNTRY".
 - **Standing chats:** NVNTRY Product (Opus), NVNTRY Build (Sonnet), NVNTRY Review (Fable), NVNTRY Grok.
 
-## Where things stand (28 November 2026)
+## Where things stand (10 December 2026)
 
-- Nothing built or uploaded. App Store record at 1.0 Prepare for Submission, nothing filled in (Apple ID 6840487698).
-- Stage 1 done: epics E1 to E9 approved. Next: Stage 2, design system options, then shaping E1 and E2 (Opus, NVNTRY
-  Product).
+- First build written in NVNTRY Product on branch `build/first-test-build` (see the 10 December decision below).
+  Nothing uploaded. App Store record at 1.0 Prepare for Submission (Apple ID 6840487698).
+- Next: CI compiles the PR; Grok adds the TestFlight secrets; Graham gives a test build go-ahead naming the commit.
 
 ## Product specifics
 
@@ -46,6 +46,12 @@ Newest first. Refined decisions only, never Graham's own words. Discovery decisi
 
 | Date | Decision | Why |
 |---|---|---|
+| 10 Dec 2026 | Build the first test build in NVNTRY Product (Opus), skipping shaped Ready stories, the Sonnet build and a separate code review for this build; the review happens before 1.0 scope freezes | Graham's call, to get the app on his phone sooner |
+| 10 Dec 2026 | First test build scope: home drawing (dollhouse) from starter spaces, spaces and things, upkeep with Done and Later, work log and cost, components and parts, "Owned before", local reminders, iCloud sync, CSV export, first-run checklist | The core loop first; the other epics follow in later test builds of the same release |
+| 10 Dec 2026 | Design direction: "The house is the home screen" (3D floor plan with status, one task in a glass panel) | Picked over Blueprint, Workshop, Calm Home and Pure Apple |
+| 10 Dec 2026 | Room scan is not on the bottom bar: it lives in setup and in each space. Label and receipt scans live in Add | A room scan happens once per home |
+| 10 Dec 2026 | Stories added: whole-home 3D model from a room scan (E2/E3); hand off the home with a sealed export, no blockchain (E7) | A blockchain adds cost and permanence without proving records are true |
+| 10 Dec 2026 | Playbook moved to 1.5.0 (first-use audit, one-time tips) | Playbook update |
 | 28 Nov 2026 | E1 to E9 approved for 1.0, built in milestones as one release: (1) E1, E2, E9; (2) E4, E8, E5; (3) E3, E6, E7 | Full design in 1.0; capture first lowers setup risk |
 | 28 Nov 2026 | Bundled category defaults; WeatherKit opt-in; everything in your spaces counts; iOS 26 minimum; Fable re-checks scope at Stage 3 | Recommended answers, approved |
 | 28 Nov 2026 | Repo public; App Store record and identifiers created | Stage 0.8 |
@@ -55,7 +61,7 @@ Newest first. Refined decisions only, never Graham's own words. Discovery decisi
 
 - **1.0:** not yet planned. Candidate items: E1 to E9.
 - **Purchases approved:** none.
-- **Go-aheads:** none.
+- **Go-aheads:** test build: 1.0 from b77131b, 10 Dec 2026 (Graham: "go ahead and get it in TestFlight").
 
 ## Dated checks
 
@@ -97,6 +103,13 @@ buy-again note).
 - Receipts from the share sheet (photo, PDF, email) fill date, price and store and start the warranty clock.
 - NFC and QR tags open a thing's page, ready to log.
 - Category defaults suggest lifespan, components and schedules.
+
+#### E2.1 Whole-home 3D model (approved 10 December 2026)
+As a homeowner with a Pro iPhone, I want to scan my home room by room into one 3D model I can rotate and tap into, so
+that I can find any space or thing by where it really is.
+- Given a LiDAR iPhone, when I finish scanning rooms, then they join into one model with detected things placed in it.
+- Given a phone without LiDAR, then I get the room builder instead.
+- Out of scope for 1.0: a photo-real walkthrough.
 
 **Out of scope:** product-specific lookup from a model number (needs a server).
 
@@ -178,7 +191,14 @@ buy-again note).
   "Owned before".
 - Manual and parts drawer per thing, with part numbers and a buy-again note.
 
-**Out of scope:** sending reports anywhere on the user's behalf.
+#### E7.1 Hand off the home (approved 10 December 2026)
+As a seller, I want to hand the whole home's record to the buyer so that they get its history, manuals and receipts.
+- Given I choose Hand off home, then NVNTRY makes a readable PDF and an NVNTRY file the buyer can import.
+- Each export carries a tamper-evident seal (a fingerprint of the contents made on the phone), so the buyer can see if
+  anything changed after export.
+- My copy of the home moves to "Owned before".
+
+**Out of scope:** sending reports anywhere on the user's behalf; any blockchain.
 
 **Open questions:** none yet.
 

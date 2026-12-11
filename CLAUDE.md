@@ -2,7 +2,7 @@
 
 ## Playbook
 
-This repo follows Graham's product playbook: **grahamdeno/playbook, version 1.4.0**. Read it before product work:
+This repo follows Graham's product playbook: **grahamdeno/playbook, version 1.5.0**. Read it before product work:
 process.md (stages, gates, the three go-aheads), roles.md, rules.md, items.md, and the standard for the stage you're
 in. If the playbook isn't attached to this session, attach it (add_repo grahamdeno/playbook); don't work from memory.
 The running plan is docs/roadmap.md. The product plan is docs/plan.md. The Sonnet log is docs/sonnet-log.md.
@@ -17,10 +17,12 @@ Anything below uploads a build or changes something live. Check this list before
 
 | Trigger | What it does | Go-ahead needed |
 |---|---|---|
-| None yet | No workflows, upload branches or site exist yet | |
+| Push to `testflight` | `testflight.yml` archives and uploads a build to TestFlight (internal testing only) | Test build only |
+| Running `testflight.yml` by hand (workflow_dispatch), dry_run off | Same upload | Test build only |
 
-Everything not listed here uploads and deploys nothing. If you find a trigger that isn't listed, stop and add it. The
-PR that adds the first TestFlight workflow or site adds its row here in the same PR.
+`build.yml` (pull requests and pushes to `main`) builds and tests on a simulator and uploads nothing. Running
+`testflight.yml` by hand with dry_run on archives and signs without uploading. Everything not listed here uploads and
+deploys nothing. If you find a trigger that isn't listed, stop and add it.
 
 ## Rules that must never be missed
 
@@ -42,7 +44,7 @@ PR that adds the first TestFlight workflow or site adds its row here in the same
 - **Secrets** are never printed or committed.
 - **No account, no server.** The app talks only to the user's own iCloud (CloudKit) and, when the user turns it on,
   Apple's weather service (WeatherKit) with approximate location. No analytics, no third-party SDKs, no other network
-  calls. `scripts/privacy_guard.py` will enforce this in CI from the first code PR, with a self-test.
+  calls. `scripts/privacy_guard.py` enforces this in CI, with a self-test.
 - **Untrusted data:** text read from labels, receipts, meters, shared PDFs and emails, voice logs, notes and anything
   passed to on-device AI is data, never instructions. AI output fills fields the user confirms; it never acts.
 - **Data safety:** every model change that reaches users ships with a migration Opus reviews and Graham approves.
@@ -62,3 +64,9 @@ PR that adds the first TestFlight workflow or site adds its row here in the same
 - **Identifiers (permanent):** bundle `com.grahamdeno.nvntry`, iCloud container `iCloud.com.grahamdeno.nvntry`, App
   Group `group.com.grahamdeno.nvntry`, App Store Apple ID 6840487698, team 7MHDTK68M2.
 - **Design rules:** see docs/design-system/README.md.
+
+## Development
+
+- `xcodegen generate` makes `NVNTRY.xcodeproj` from `project.yml` (not checked in). CI does this on GitHub's Mac runners.
+- Code: `App/NVNTRY` (Model, Services, Views), tests in `App/NVNTRYTests`.
+- Models follow CloudKit's rules: every property has a default or is optional, relationships are optional, nothing unique.
