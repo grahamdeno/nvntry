@@ -8,7 +8,7 @@ struct ThingsView: View {
     @State private var showAdd = false
 
     private var archived: [Item] {
-        items.filter { $0.archivedAt != nil && $0.parent == nil }.sorted { $0.name < $1.name }
+        items.filter { $0.archivedAt != nil }.sorted { $0.name < $1.name }
     }
 
     var body: some View {
@@ -60,7 +60,7 @@ struct ItemRow: View {
         NavigationLink(value: item) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(item.name).font(.body.weight(.medium))
-                if item.archivedAt != nil {
+                if !item.isActive {
                     Text("Owned before").font(.footnote).foregroundStyle(Theme.secondary)
                 } else if let next = item.nextUpkeep {
                     StatusLabel(state: next.state(), text: "\(next.title) · \(Schedule.dueText(nextDue: next.nextDue))")
@@ -77,6 +77,7 @@ struct SpaceView: View {
     @Environment(\.modelContext) private var context
     @Bindable var space: Space
     @State private var showAdd = false
+    @State private var editing: Upkeep?
 
     var body: some View {
         List {
@@ -84,15 +85,7 @@ struct SpaceView: View {
             if let first = tasks.first, first.state() >= .soon {
                 Section("Here now") {
                     ForEach(tasks.filter { $0.state() >= .soon }) { upkeep in
-                        HStack {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(upkeep.title).font(.body.weight(.medium))
-                                StatusLabel(state: upkeep.state(), text: Schedule.dueText(nextDue: upkeep.nextDue))
-                            }
-                            Spacer()
-                            Button("Done") { Actions.markDone(upkeep, in: context) }
-                                .buttonStyle(.bordered)
-                        }
+                        UpkeepRow(upkeep: upkeep) { editing = upkeep }
                     }
                 }
             }
@@ -109,5 +102,6 @@ struct SpaceView: View {
         }
         .navigationTitle(space.name)
         .sheet(isPresented: $showAdd) { AddSheet(preselectedSpace: space) }
+        .sheet(item: $editing) { EditUpkeepSheet(upkeep: $0) }
     }
 }

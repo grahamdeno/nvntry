@@ -1,11 +1,12 @@
 import Foundation
 import SwiftData
 
-/// Everything as a CSV file the user owns. Backs the "stays yours" promise.
+/// Everything as CSV files the user owns: things, and the full work history. Backs "stays yours".
 enum CSVExport {
     static let header = ["Space", "Level", "Name", "Category", "Make", "Model", "Serial",
                          "Purchased", "Price", "Warranty ends", "Expected life (years)",
                          "Total spent", "Next upkeep", "Next due", "Owned before"]
+    static let historyHeader = ["Date", "Work", "Thing", "Space", "Cost", "Note"]
 
     static func escape(_ field: String) -> String {
         if field.contains(",") || field.contains("\"") || field.contains("\n") {
@@ -14,13 +15,14 @@ enum CSVExport {
         return field
     }
 
-    static func make(rows: [[String]]) -> String {
+    static func make(rows: [[String]], header: [String] = CSVExport.header) -> String {
         ([header] + rows).map { $0.map(escape).joined(separator: ",") }.joined(separator: "\n") + "\n"
     }
 
     @MainActor
-    static func write(context: ModelContext) throws -> URL {
+    static func write(context: ModelContext) throws -> [URL] {
         let items = (try? context.fetch(FetchDescriptor<Item>())) ?? []
+        let logs = (try? context.fetch(FetchDescriptor<WorkLog>())) ?? []
         let day = Date.FormatStyle.dateTime.year().month(.twoDigits).day(.twoDigits)
         let rows: [[String]] = items.sorted { $0.name < $1.name }.map { item in
             let next = item.nextUpkeep
@@ -39,11 +41,18 @@ enum CSVExport {
                 String(format: "%.2f", item.totalCost),
                 next?.title ?? "",
                 next.map { $0.nextDue.formatted(day) } ?? "",
-                item.archivedAt == nil ? "" : "Yes",
+                item.isActive ? "" : "Yes",
             ]
         }
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("NVNTRY export.csv")
-        try make(rows: rows).write(to: url, atomically: true, encoding: .utf8)
-        return url
+        let history: [[String]] = logs.sorted { $0.date > $1.date }.map { log in
+            [log.date.formatted(day), log.title, log.item?.name ?? "", log.item?.homeSpace?.name ?? "",
+             String(format: "%.2f", log.cost), log.note]
+        }
+        let folder = FileManager.default.temporaryDirectory
+        let thingsURL = folder.appendingPathComponent("NVNTRY things.csv")
+        let historyURL = folder.appendingPathComponent("NVNTRY work history.csv")
+        try make(rows: rows).write(to: thingsURL, atomically: true, encoding: .utf8)
+        try make(rows: history, header: historyHeader).write(to: historyURL, atomically: true, encoding: .utf8)
+        return [thingsURL, historyURL]
     }
 }

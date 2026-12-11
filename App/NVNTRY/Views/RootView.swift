@@ -1,26 +1,90 @@
+import RoomPlan
 import SwiftData
 import SwiftUI
 
 struct RootView: View {
+    @Environment(\.modelContext) private var context
     @Query private var places: [Place]
+    @ObservedObject private var status = AppStatus.shared
+    @State private var waitedForCloud = FileManager.default.ubiquityIdentityToken == nil
 
     var body: some View {
-        if places.isEmpty {
-            SetupView()
-        } else {
-            TabView {
-                Tab("Home", systemImage: "house") { HomeView() }
-                Tab("Things", systemImage: "list.bullet") { ThingsView() }
-                Tab("Records", systemImage: "doc.text") { RecordsView() }
+        Group {
+            if places.isEmpty && !waitedForCloud {
+                cloudWait
+            } else if places.isEmpty {
+                SetupView()
+            } else {
+                TabView {
+                    Tab("Home", systemImage: "house") { HomeView() }
+                    Tab("Things", systemImage: "list.bullet") { ThingsView() }
+                    Tab("Records", systemImage: "doc.text") { RecordsView() }
+                }
+                .tint(Theme.accent)
             }
-            .tint(Theme.accent)
+        }
+        .overlay(alignment: .top) { undoBanner }
+        .alert("Something went wrong", isPresented: Binding(
+            get: { status.errorMessage != nil },
+            set: { if !$0 { status.errorMessage = nil } }
+        )) {
+            Button("OK", role: .cancel) { status.errorMessage = nil }
+        } message: {
+            Text(status.errorMessage ?? "")
+        }
+        .task {
+            Actions.mergeDuplicateHomes(in: context)
+            Notifications.reschedule(context: context)
+        }
+        .onChange(of: places.count) { _, count in
+            if count > 1 { Actions.mergeDuplicateHomes(in: context) }
+        }
+    }
+
+    /// Signed in to iCloud: give a home set up on another iPhone a moment to arrive, so we don't make a second one.
+    private var cloudWait: some View {
+        VStack(spacing: 16) {
+            ProgressView()
+            Text("Checking iCloud for your home…").font(.headline)
+            Button("Set up a new home") { waitedForCloud = true }
+                .frame(minHeight: 44)
+        }
+        .padding(32)
+        .task {
+            try? await Task.sleep(for: .seconds(6))
+            waitedForCloud = true
+        }
+    }
+
+    @ViewBuilder
+    private var undoBanner: some View {
+        if let offer = status.undo {
+            HStack(spacing: 12) {
+                Text(offer.message).font(.subheadline.weight(.medium)).lineLimit(2)
+                Spacer(minLength: 8)
+                Button("Undo") {
+                    offer.perform()
+                    status.undo = nil
+                }
+                .font(.headline)
+                .frame(minWidth: 44, minHeight: 44)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 6)
+            .background(.regularMaterial, in: Capsule())
+            .padding(.horizontal, 12)
+            .padding(.top, 4)
+            .transition(.move(edge: .top).combined(with: .opacity))
+            .accessibilityElement(children: .contain)
         }
     }
 }
 
-/// First run: a due list in under three minutes. Pick the home type, tick the big things, done.
+/// First run, in under three minutes: name the home, tick the big things, then the house walk
+/// asks when each was last done. A room scan can come right after, or any time from the + menu.
 struct SetupView: View {
     @Environment(\.modelContext) private var context
+    @AppStorage("needsHouseWalk") private var needsHouseWalk = false
     @State private var isHouse = true
     @State private var name = "Home"
     @State private var picked: Set<String> = Set(Defaults.catalog.filter { $0.onByDefault }.map { $0.name })
@@ -33,9 +97,14 @@ struct SetupView: View {
         NavigationStack {
             Form {
                 Section {
-                    Text("Tick what you have. NVNTRY sets typical upkeep for each, starting today. You can change any of it later.")
+                    Text("Tick what you have. Next, a quick house walk asks when each was last done, so your list starts with what actually needs doing.")
                         .font(.subheadline)
                         .foregroundStyle(Theme.secondary)
+                    if RoomCaptureSession.isSupported {
+                        Label("Your iPhone can scan rooms. After this, tap Scan your home on the home screen.", systemImage: "camera.viewfinder")
+                            .font(.footnote)
+                            .foregroundStyle(Theme.secondary)
+                    }
                 }
                 Section("Your home") {
                     TextField("Name", text: $name)
@@ -64,15 +133,14 @@ struct SetupView: View {
                 }
                 Section {
                     Button {
+                        needsHouseWalk = true
                         Actions.makeHome(name: name, isHouse: isHouse,
                                          picked: choices.filter { picked.contains($0.name) }, in: context)
                         Notifications.requestPermission()
                     } label: {
-                        Text("Make my due list").font(.headline).frame(maxWidth: .infinity, minHeight: 44)
+                        Text("Start the house walk").font(.headline).frame(maxWidth: .infinity, minHeight: 44)
                     }
                     .buttonStyle(.borderedProminent)
-                } footer: {
-                    Text("Already set up on another iPhone? Give iCloud a minute to bring your home over before you start here.")
                 }
             }
             .navigationTitle("Welcome to NVNTRY")
@@ -82,9 +150,11 @@ struct SetupView: View {
 
 struct RecordsView: View {
     @Environment(\.modelContext) private var context
-    @Query private var logs: [WorkLog]
+    @Environment(\.scenePhase) private var scenePhase
+    @Query(sort: \WorkLog.date, order: .reverse) private var logs: [WorkLog]
     @Query private var items: [Item]
-    @State private var exportURL: URL?
+    @State private var exportURLs: [URL] = []
+    @State private var remindersAllowed = true
 
     private var spentThisYear: Double {
         let year = Calendar.current.component(.year, from: Date())
@@ -94,24 +164,58 @@ struct RecordsView: View {
     var body: some View {
         NavigationStack {
             List {
+                if !remindersAllowed {
+                    Section {
+                        Text("Reminders are off, so NVNTRY can't tell you when something is due.")
+                        if let url = URL(string: UIApplication.openSettingsURLString) {
+                            Link("Turn them on in Settings", destination: url).frame(minHeight: 44)
+                        }
+                    }
+                }
                 Section("Spent") {
                     LabeledContent("Upkeep this year", value: Money.text(spentThisYear))
                     LabeledContent("Upkeep all time", value: Money.text(logs.reduce(0) { $0 + $1.cost }))
                     LabeledContent("Purchases recorded", value: Money.text(items.reduce(0) { $0 + $1.purchasePrice }))
                 }
+                Section("Work history") {
+                    if logs.isEmpty {
+                        Text("Work you mark done shows up here.").foregroundStyle(Theme.secondary)
+                    }
+                    ForEach(logs.prefix(100)) { log in
+                        VStack(alignment: .leading, spacing: 2) {
+                            HStack {
+                                Text(log.title).font(.body.weight(.medium))
+                                Spacer()
+                                if log.cost > 0 { Text(Money.text(log.cost)).foregroundStyle(Theme.secondary) }
+                            }
+                            Text([log.item?.name, log.date.formatted(date: .abbreviated, time: .omitted)]
+                                .compactMap { $0 }.joined(separator: " · "))
+                                .font(.footnote).foregroundStyle(Theme.secondary)
+                        }
+                    }
+                    .onDelete { offsets in
+                        let list = Array(logs.prefix(100))
+                        for index in offsets { Actions.deleteLog(list[index], in: context) }
+                    }
+                }
                 Section {
-                    if let exportURL {
-                        ShareLink(item: exportURL) { Label("Share the CSV file", systemImage: "square.and.arrow.up") }
-                    } else {
-                        Button("Export everything as CSV") { exportURL = try? CSVExport.write(context: context) }
+                    Button("Prepare CSV export") { exportURLs = (try? CSVExport.write(context: context)) ?? [] }
+                        .frame(minHeight: 44)
+                    if !exportURLs.isEmpty {
+                        ShareLink(items: exportURLs) { Label("Share the two CSV files", systemImage: "square.and.arrow.up") }
+                            .frame(minHeight: 44)
                     }
                 } header: {
                     Text("Your data")
                 } footer: {
-                    Text("No account. No server. Your records stay on your iPhone and in your own iCloud.")
+                    Text("No account and no server. Your records are kept on this iPhone. Sync between your devices through iCloud is still being set up and may not work in test builds yet, so don't delete the app.")
                 }
             }
             .navigationTitle("Records")
+            .task { remindersAllowed = await Notifications.isAllowed() }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active { Task { remindersAllowed = await Notifications.isAllowed() } }
+            }
         }
     }
 }

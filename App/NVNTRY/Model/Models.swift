@@ -107,6 +107,9 @@ final class Item {
 
     var homeSpace: Space? { space ?? parent?.homeSpace }
 
+    /// False when this item or anything above it is in "Owned before".
+    var isActive: Bool { archivedAt == nil && (parent?.isActive ?? true) }
+
     var activeChildren: [Item] {
         (children ?? []).filter { $0.archivedAt == nil }.sorted { $0.name < $1.name }
     }
@@ -160,6 +163,8 @@ final class Upkeep {
     var nextDue: Date {
         postponedUntil ?? Schedule.nextDue(lastDone: lastDone, months: intervalMonths)
     }
+
+    var isActive: Bool { item?.isActive ?? false }
 
     func state(now: Date = Date()) -> DueState {
         Schedule.state(nextDue: nextDue, now: now)

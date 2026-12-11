@@ -1,21 +1,66 @@
+import Combine
 import Foundation
 import SwiftData
+
+/// App-wide messages: save failures and the Undo offer after Done.
+@MainActor
+final class AppStatus: ObservableObject {
+    static let shared = AppStatus()
+    @Published var errorMessage: String?
+    @Published var undo: UndoOffer?
+
+    struct UndoOffer: Identifiable {
+        let id = UUID()
+        let message: String
+        let perform: () -> Void
+    }
+
+    func offerUndo(_ message: String, _ perform: @escaping () -> Void) {
+        let offer = UndoOffer(message: message, perform: perform)
+        undo = offer
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(6))
+            if self.undo?.id == offer.id { self.undo = nil }
+        }
+    }
+}
 
 /// Changes to stored data, kept in one place so every change also reschedules reminders.
 @MainActor
 enum Actions {
     static func markDone(_ upkeep: Upkeep, cost: Double = 0, note: String = "", date: Date = Date(), in context: ModelContext) {
+        let previousLastDone = upkeep.lastDone
+        let previousPostponed = upkeep.postponedUntil
         let log = WorkLog(title: upkeep.title, date: date, cost: cost, note: note)
         context.insert(log)
         log.item = upkeep.item
-        upkeep.lastDone = date
+        // Logging an older date never moves the schedule backward.
+        if date > upkeep.lastDone { upkeep.lastDone = date }
         upkeep.postponedUntil = nil
         save(context)
+        AppStatus.shared.offerUndo("Marked done: \(upkeep.title)") {
+            upkeep.lastDone = previousLastDone
+            upkeep.postponedUntil = previousPostponed
+            context.delete(log)
+            save(context)
+        }
     }
 
     static func postpone(_ upkeep: Upkeep, days: Int, in context: ModelContext) {
+        let previous = upkeep.postponedUntil
         let base = max(Date(), upkeep.nextDue)
         upkeep.postponedUntil = Calendar.current.date(byAdding: .day, value: days, to: base)
+        save(context)
+        AppStatus.shared.offerUndo("Moved later: \(upkeep.title)") {
+            upkeep.postponedUntil = previous
+            save(context)
+        }
+    }
+
+    /// House walk answer: sets when it was last done, without logging work.
+    static func answer(_ upkeep: Upkeep, _ answer: LastDoneAnswer, in context: ModelContext) {
+        upkeep.lastDone = answer.lastDone(intervalMonths: upkeep.intervalMonths)
+        upkeep.postponedUntil = nil
         save(context)
     }
 
@@ -23,6 +68,11 @@ enum Actions {
         let log = WorkLog(title: title, date: date, cost: cost, note: note)
         context.insert(log)
         log.item = item
+        save(context)
+    }
+
+    static func deleteLog(_ log: WorkLog, in context: ModelContext) {
+        context.delete(log)
         save(context)
     }
 
@@ -58,8 +108,9 @@ enum Actions {
     static func addSpace(named name: String, to place: Place, in context: ModelContext) {
         let existing = place.sortedSpaces
         let bottom = existing.filter { $0.isOnPlan }.map { $0.planY + $0.planH }.max() ?? 0
+        let width = existing.filter { $0.isOnPlan }.map { $0.planW }.max() ?? 4
         let space = Space(name: name, sortIndex: (existing.map { $0.sortIndex }.max() ?? 0) + 1,
-                          planX: 0, planY: bottom, planW: 4, planH: 3)
+                          planX: 0, planY: bottom, planW: max(width * 0.6, 3), planH: max(width * 0.4, 2.5))
         context.insert(space)
         space.place = place
         save(context)
@@ -70,8 +121,8 @@ enum Actions {
         save(context)
     }
 
-    /// First run: a home with starter spaces and the picked things. "Don't know" last-done
-    /// dates start the clock today.
+    /// First run: a home with starter spaces and the picked things. The house walk then asks when
+    /// each was last done.
     static func makeHome(name: String, isHouse: Bool, picked: [Defaults.Category], in context: ModelContext) {
         let place = Place(name: name.isEmpty ? "Home" : name, kind: .home)
         context.insert(place)
@@ -89,8 +140,98 @@ enum Actions {
         save(context)
     }
 
+    /// Two iPhones that each set up a home before iCloud caught up: keep the oldest home and move
+    /// the other's spaces into it, joining spaces that share a name. Only the emptied home is deleted.
+    static func mergeDuplicateHomes(in context: ModelContext) {
+        let homes = ((try? context.fetch(FetchDescriptor<Place>())) ?? [])
+            .filter { $0.kindRaw == PlaceKind.home.rawValue }
+            .sorted { $0.createdAt < $1.createdAt }
+        guard homes.count > 1, let keep = homes.first else { return }
+        for other in homes.dropFirst() {
+            for space in other.sortedSpaces {
+                if let match = keep.sortedSpaces.first(where: { $0.name.caseInsensitiveCompare(space.name) == .orderedSame }) {
+                    for item in space.items ?? [] { item.space = match }
+                    space.items = []
+                    space.place = nil
+                    context.delete(space)
+                } else {
+                    space.place = keep
+                }
+            }
+            other.spaces = []
+            context.delete(other)
+        }
+        save(context)
+    }
+
+    /// Saves a reviewed room scan. Scanned rooms get their real footprint (matched to existing spaces
+    /// by name). For a first floor, spaces not scanned leave the drawing but keep their things. For
+    /// another floor, the new rooms go beside the existing drawing. Picked appliances are added once.
+    static func applyScan(_ rooms: [ScannedRoom], anotherFloor: Bool, to place: Place, in context: ModelContext) {
+        let existing = place.sortedSpaces
+        func same(_ a: String, _ b: String) -> Bool {
+            a.trimmingCharacters(in: .whitespaces).caseInsensitiveCompare(b.trimmingCharacters(in: .whitespaces)) == .orderedSame
+        }
+        var shiftX = 0.0
+        if anotherFloor {
+            shiftX = (existing.filter { $0.isOnPlan }.map { $0.planX + $0.planW }.max() ?? 0) + 2
+        } else {
+            for space in existing where !rooms.contains(where: { same($0.name, space.name) }) {
+                space.planW = 0
+                space.planH = 0
+            }
+        }
+        // Spaces that no scanned room matches by name: their things can move into the scanned rooms.
+        let unscanned = existing.filter { space in !rooms.contains(where: { same($0.name, space.name) }) }
+        var used = Set<PersistentIdentifier>()
+        var nextIndex = (existing.map { $0.sortIndex }.max() ?? 0) + 1
+        for room in rooms {
+            let name = room.name.trimmingCharacters(in: .whitespaces).isEmpty ? "Room" : room.name
+            let space: Space
+            // Each existing space matches at most one scanned room, so two rooms never land in one space.
+            // On another floor, rooms already on the drawing are never reused, so an upstairs Bath stays separate.
+            if let match = existing.first(where: {
+                same($0.name, name) && !used.contains($0.persistentModelID) && !(anotherFloor && $0.isOnPlan)
+            }) {
+                space = match
+                used.insert(match.persistentModelID)
+            } else {
+                space = Space(name: name, sortIndex: nextIndex)
+                nextIndex += 1
+                context.insert(space)
+                space.place = place
+            }
+            if let rect = room.rect {
+                space.planX = rect.x + shiftX
+                space.planY = rect.y
+                space.planW = rect.w
+                space.planH = rect.h
+            }
+            for thing in room.things where thing.include {
+                let already = space.activeItems.contains {
+                    same($0.name, thing.name) || (!thing.category.isEmpty && $0.category == thing.category)
+                }
+                if already { continue }
+                // A starter thing of the same kind in a room that wasn't scanned moves here, instead of a second copy.
+                if !anotherFloor, !thing.category.isEmpty,
+                   let starter = unscanned.filter({ !$0.isOnPlan }).flatMap({ $0.activeItems })
+                       .first(where: { $0.category == thing.category && $0.space != space }) {
+                    starter.space = space
+                } else {
+                    addThing(name: thing.name, category: thing.category, to: space, in: context)
+                }
+            }
+        }
+        UserDefaults.standard.set(true, forKey: "hasSavedScan")
+        save(context)
+    }
+
     static func save(_ context: ModelContext) {
-        try? context.save()
+        do {
+            try context.save()
+        } catch {
+            AppStatus.shared.errorMessage = "NVNTRY couldn't save that change. \(error.localizedDescription)"
+        }
         Notifications.reschedule(context: context)
     }
 }

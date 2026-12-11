@@ -3,7 +3,10 @@ import SwiftUI
 
 struct ThingDetailView: View {
     @Environment(\.modelContext) private var context
+    @Query(sort: \Place.createdAt) private var places: [Place]
     @Bindable var item: Item
+    @State private var editing: Upkeep?
+    @State private var scanningLabel = false
     @State private var showLog = false
     @State private var showAddUpkeep = false
     @State private var showAddComponent = false
@@ -23,20 +26,7 @@ struct ThingDetailView: View {
 
             Section("Upkeep") {
                 ForEach(item.sortedUpkeeps) { upkeep in
-                    HStack {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(upkeep.title).font(.body.weight(.medium))
-                            StatusLabel(state: upkeep.state(), text: "\(Schedule.dueText(nextDue: upkeep.nextDue)) · every \(upkeep.intervalMonths) mo")
-                        }
-                        Spacer()
-                        Button("Done") { Actions.markDone(upkeep, in: context) }
-                            .buttonStyle(.bordered)
-                    }
-                }
-                .onDelete { offsets in
-                    let list = item.sortedUpkeeps
-                    for index in offsets { context.delete(list[index]) }
-                    Actions.save(context)
+                    UpkeepRow(upkeep: upkeep, showsItem: false) { editing = upkeep }
                 }
                 Button("Add upkeep") { showAddUpkeep = true }
                 if !item.sortedUpkeeps.isEmpty {
@@ -62,6 +52,18 @@ struct ThingDetailView: View {
             }
 
             Section("Details") {
+                if item.parent == nil, let home = places.first {
+                    Picker("Space", selection: $item.space) {
+                        ForEach(home.sortedSpaces) { Text($0.name).tag(Optional($0)) }
+                    }
+                }
+                if LabelScanner.isAvailable {
+                    Button {
+                        scanningLabel = true
+                    } label: {
+                        Label("Scan the label", systemImage: "text.viewfinder").frame(minHeight: 44)
+                    }
+                }
                 TextField("Make", text: $item.make)
                 TextField("Model number", text: $item.modelNumber)
                 TextField("Serial number", text: $item.serial)
@@ -99,6 +101,10 @@ struct ThingDetailView: View {
                         if !log.note.isEmpty { Text(log.note).font(.footnote) }
                     }
                 }
+                .onDelete { offsets in
+                    let list = item.sortedLogs
+                    for index in offsets { Actions.deleteLog(list[index], in: context) }
+                }
                 Button("Log work") { showLog = true }
             }
 
@@ -117,6 +123,8 @@ struct ThingDetailView: View {
         .onDisappear { Actions.save(context) }
         .sheet(isPresented: $showLog) { LogWorkSheet(item: item) }
         .sheet(isPresented: $showAddUpkeep) { AddUpkeepSheet(item: item) }
+        .sheet(item: $editing) { EditUpkeepSheet(upkeep: $0) }
+        .sheet(isPresented: $scanningLabel) { LabelScanSheet(item: item) }
         .alert(item.parent == nil ? "Add a component" : "Add a part", isPresented: $showAddComponent) {
             TextField("Name", text: $componentName)
             Button("Add") {
