@@ -241,6 +241,8 @@ struct RoomScanView: View {
                 Button("Close") { dismiss() }.buttonStyle(.borderedProminent)
             }
             .padding(32)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .themedScreen()
         }
     }
 
@@ -271,6 +273,8 @@ struct RoomScanView: View {
                 Button("Close") { dismiss() }.frame(minHeight: 44)
             }
             .padding(32)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .themedScreen()
         }
     }
 
@@ -368,6 +372,7 @@ struct ScanReviewView: View {
                             .font(.footnote).foregroundStyle(Theme.secondary)
                     }
                 }
+                .listRowBackground(Theme.labelGround)
                 ForEach($drafts) { $room in
                     Section {
                         TextField("Room name", text: $room.name).font(.headline)
@@ -382,11 +387,13 @@ struct ScanReviewView: View {
                             Toggle(thing.name, isOn: $thing.include)
                         }
                     }
+                    .listRowBackground(Theme.labelGround)
                 }
             }
             .confirmationDialog("Throw away this scan?", isPresented: $confirmDiscard, titleVisibility: .visible) {
                 Button("Throw away", role: .destructive) { onDiscard() }
             }
+            .themedList()
             .navigationTitle("Your scan")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

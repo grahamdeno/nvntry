@@ -26,6 +26,7 @@ struct AddSheet: View {
                     ForEach(Kind.allCases, id: \.self) { Text($0.rawValue) }
                 }
                 .pickerStyle(.segmented)
+                .listRowBackground(Color.clear)
 
                 if kind == .thing {
                     Section {
@@ -45,6 +46,7 @@ struct AddSheet: View {
                             Text("Adds typical upkeep and lifespan for this kind of thing. You can change them.")
                         }
                     }
+                    .listRowBackground(Theme.labelGround)
                     Section {
                         OptionalDateRow(title: "Purchase date", date: $purchaseDate)
                         LabeledContent("Price") {
@@ -53,14 +55,17 @@ struct AddSheet: View {
                                 .multilineTextAlignment(.trailing)
                         }
                     }
+                    .listRowBackground(Theme.labelGround)
                 } else {
                     Section {
                         TextField("Space name, like Attic", text: $name)
                     } footer: {
                         Text("New spaces appear on the house drawing. A room scan will place them exactly in a later build.")
                     }
+                    .listRowBackground(Theme.labelGround)
                 }
             }
+            .themedList()
             .navigationTitle(kind == .thing ? "Add a thing" : "Add a space")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -101,6 +106,7 @@ struct AddUpkeepSheet: View {
     var body: some View {
         NavigationStack {
             Form {
+                Section {
                 TextField("What needs doing", text: $title)
                 Stepper("Every \(months) months", value: $months, in: 1...120)
                 Toggle("I know when it was last done", isOn: $knowLastDone)
@@ -109,7 +115,10 @@ struct AddUpkeepSheet: View {
                 } else {
                     Text("The clock starts today.").foregroundStyle(Theme.secondary)
                 }
+                }
+                .listRowBackground(Theme.labelGround)
             }
+            .themedList()
             .navigationTitle("Add upkeep")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -141,6 +150,7 @@ struct LogWorkSheet: View {
     var body: some View {
         NavigationStack {
             Form {
+                Section {
                 Picker("For", selection: $upkeepID) {
                     Text("Other work").tag("")
                     ForEach(item.sortedUpkeeps) { Text($0.title).tag($0.uid) }
@@ -155,7 +165,10 @@ struct LogWorkSheet: View {
                         .multilineTextAlignment(.trailing)
                 }
                 TextField("Note, like the part number", text: $note, axis: .vertical)
+                }
+                .listRowBackground(Theme.labelGround)
             }
+            .themedList()
             .navigationTitle("Log work")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

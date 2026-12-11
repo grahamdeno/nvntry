@@ -17,6 +17,7 @@ struct AllUpkeepView: View {
                 Text("Nothing scheduled yet.").foregroundStyle(Theme.secondary)
             }
         }
+        .themedList()
         .navigationTitle("All upkeep")
         .sheet(item: $editing) { EditUpkeepSheet(upkeep: $0) }
     }
@@ -29,6 +30,7 @@ struct AllUpkeepView: View {
                     UpkeepRow(upkeep: upkeep) { editing = upkeep }
                 }
             }
+            .listRowBackground(Theme.labelGround)
         }
     }
 }
@@ -79,15 +81,19 @@ struct EditUpkeepSheet: View {
                 } footer: {
                     Text("Next due: \(upkeep.nextDue.formatted(date: .long, time: .omitted))")
                 }
+                .listRowBackground(Theme.labelGround)
                 if upkeep.postponedUntil != nil {
                     Section {
                         Button("Clear the Later date") { upkeep.postponedUntil = nil }
                     }
+                    .listRowBackground(Theme.labelGround)
                 }
                 Section {
                     Button("Delete this upkeep", role: .destructive) { confirmDelete = true }
                 }
+                .listRowBackground(Theme.labelGround)
             }
+            .themedList()
             .navigationTitle("Edit upkeep")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -187,6 +193,7 @@ struct HouseWalkView: View {
                 }
             }
             .padding(24)
+            .themedScreen()
             .navigationTitle("House walk")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

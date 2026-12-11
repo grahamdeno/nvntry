@@ -50,6 +50,8 @@ struct RootView: View {
                 .frame(minHeight: 44)
         }
         .padding(32)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .themedScreen()
         .task {
             try? await Task.sleep(for: .seconds(6))
             waitedForCloud = true
@@ -106,6 +108,7 @@ struct SetupView: View {
                             .foregroundStyle(Theme.secondary)
                     }
                 }
+                .listRowBackground(Theme.labelGround)
                 Section("Your home") {
                     TextField("Name", text: $name)
                     Picker("Type", selection: $isHouse) {
@@ -114,6 +117,7 @@ struct SetupView: View {
                     }
                     .pickerStyle(.segmented)
                 }
+                .listRowBackground(Theme.labelGround)
                 Section("What you have") {
                     ForEach(choices) { category in
                         Toggle(isOn: Binding(
@@ -131,6 +135,7 @@ struct SetupView: View {
                         }
                     }
                 }
+                .listRowBackground(Theme.labelGround)
                 Section {
                     Button {
                         needsHouseWalk = true
@@ -143,7 +148,9 @@ struct SetupView: View {
                     .buttonStyle(.borderedProminent)
                     .foregroundStyle(Theme.onAccent)
                 }
+                .listRowBackground(Theme.labelGround)
             }
+            .themedList()
             .navigationTitle("Welcome to NVNTRY")
         }
     }
@@ -172,12 +179,14 @@ struct RecordsView: View {
                             Link("Turn them on in Settings", destination: url).frame(minHeight: 44)
                         }
                     }
+                    .listRowBackground(Theme.labelGround)
                 }
                 Section("Spent") {
                     LabeledContent("Upkeep this year", value: Money.text(spentThisYear))
                     LabeledContent("Upkeep all time", value: Money.text(logs.reduce(0) { $0 + $1.cost }))
                     LabeledContent("Purchases recorded", value: Money.text(items.reduce(0) { $0 + $1.purchasePrice }))
                 }
+                .listRowBackground(Theme.labelGround)
                 Section("Work history") {
                     if logs.isEmpty {
                         Text("Work you mark done shows up here.").foregroundStyle(Theme.secondary)
@@ -199,6 +208,7 @@ struct RecordsView: View {
                         for index in offsets { Actions.deleteLog(list[index], in: context) }
                     }
                 }
+                .listRowBackground(Theme.labelGround)
                 Section {
                     Button("Prepare CSV export") { exportURLs = (try? CSVExport.write(context: context)) ?? [] }
                         .frame(minHeight: 44)
@@ -211,7 +221,9 @@ struct RecordsView: View {
                 } footer: {
                     Text("No account and no server. Your records are kept on this iPhone. Sync between your devices through iCloud is still being set up and may not work in test builds yet, so don't delete the app.")
                 }
+                .listRowBackground(Theme.labelGround)
             }
+            .themedList()
             .navigationTitle("Records")
             .task { remindersAllowed = await Notifications.isAllowed() }
             .onChange(of: scenePhase) { _, phase in

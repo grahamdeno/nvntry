@@ -68,6 +68,7 @@ struct LabelScanSheet: View {
                             .padding(.top, 10)
                     }
                 Form {
+                    Section {
                     Picker("Tapped text goes to", selection: $target) {
                         ForEach(LabelField.allCases) { Text($0.rawValue).tag($0) }
                     }
@@ -75,9 +76,12 @@ struct LabelScanSheet: View {
                     TextField("Make", text: $make)
                     TextField("Model number", text: $model)
                     TextField("Serial number", text: $serial)
+                    }
+                    .listRowBackground(Theme.labelGround)
                 }
                 .frame(height: 280)
             }
+            .themedList()
             .navigationTitle("Scan the label")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

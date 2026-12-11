@@ -117,3 +117,16 @@ enum Money {
         value.formatted(.currency(code: code).precision(.fractionLength(0...2)))
     }
 }
+
+extension View {
+    /// Lists and forms on the app's ground color, with rows on the card color.
+    func themedList() -> some View {
+        scrollContentBackground(.hidden)
+            .background(Theme.ground.ignoresSafeArea())
+    }
+
+    /// Plain screens on the app's ground color.
+    func themedScreen() -> some View {
+        background(Theme.ground.ignoresSafeArea())
+    }
+}
