@@ -139,6 +139,7 @@ struct SetupView: View {
                 Section {
                     Button {
                         needsHouseWalk = true
+                        UserDefaults.standard.set(true, forKey: "houseWalkOffered")
                         Actions.makeHome(name: name, isHouse: isHouse,
                                          picked: choices.filter { picked.contains($0.name) }, in: context)
                         Notifications.requestPermission()

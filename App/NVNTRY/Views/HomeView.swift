@@ -1,10 +1,14 @@
 import SwiftData
 import SwiftUI
 
+/// The home screen fits on one screen: the house drawing takes whatever height is left over.
+/// Only at the largest accessibility text sizes does it scroll, so text never clips.
 struct HomeView: View {
     @Query(sort: \Place.createdAt) private var places: [Place]
     @Query private var upkeeps: [Upkeep]
     @AppStorage("needsHouseWalk") private var needsHouseWalk = false
+    @AppStorage("houseWalkOffered") private var houseWalkOffered = false
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var path = NavigationPath()
     @State private var showAdd = false
     @State private var showScan = false
@@ -22,47 +26,18 @@ struct HomeView: View {
         upkeeps.filter { $0.isActive }.sorted { $0.nextDue < $1.nextDue }
     }
 
-    private var dueCount: Int { queue.filter { $0.state() >= .due }.count }
-
     var body: some View {
         NavigationStack(path: $path) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
-                    if let home {
-                        Text("\(home.sortedSpaces.count) spaces · \(home.thingCount) things")
-                            .font(.subheadline.weight(.medium))
-                            .foregroundStyle(Theme.secondary)
-                            .padding(.horizontal, 20)
-                        DollhouseView(spaces: home.sortedSpaces) { path.append($0) }
-                        if !hasModel {
-                            scanPrompt
-                        }
-                        spaceStrip(home)
-                        NavigationLink(value: Route.allUpkeep) {
-                            HStack {
-                                Text("All upkeep").font(.headline)
-                                Spacer()
-                                Text(dueCount == 0 ? "\(queue.count) scheduled" : "\(dueCount) due now")
-                                    .foregroundStyle(dueCount == 0 ? Theme.secondary : Theme.dueText)
-                                Image(systemName: "chevron.right").foregroundStyle(Theme.secondary)
-                            }
-                            .padding(16)
-                            .frame(minHeight: 44)
-                            .background(Theme.labelGround, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                        }
-                        .buttonStyle(.plain)
-                        .padding(.horizontal, 16)
-                    }
+            Group {
+                if typeSize.isAccessibilitySize {
+                    ScrollView { content(fill: false) }
+                } else {
+                    content(fill: true)
                 }
-                .padding(.bottom, 24)
             }
             .background(Theme.ground.ignoresSafeArea())
-            .safeAreaInset(edge: .bottom) {
-                TaskCard(upkeep: queue.first, next: queue.dropFirst().first)
-                    .padding(.horizontal, 10)
-                    .padding(.bottom, 6)
-            }
-            .navigationTitle("Home")
+            .navigationTitle(home?.name ?? "Home")
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 if hasModel {
                     ToolbarItem(placement: .topBarLeading) {
@@ -102,9 +77,33 @@ struct HomeView: View {
             }
             .onAppear {
                 hasModel = ScanMapping.hasModel
-                if needsHouseWalk { showWalk = true }
+                // A home set up before the walk existed gets offered it once, so it has real work in it.
+                if needsHouseWalk || (!houseWalkOffered && !queue.isEmpty) {
+                    houseWalkOffered = true
+                    showWalk = true
+                }
             }
         }
+    }
+
+    @ViewBuilder
+    private func content(fill: Bool) -> some View {
+        VStack(spacing: 10) {
+            if let home {
+                DollhouseView(spaces: home.sortedSpaces) { path.append($0) }
+                    .frame(minHeight: 150, maxHeight: fill ? .infinity : 280)
+                    .overlay(alignment: .bottomTrailing) {
+                        if !hasModel { scanButton.padding(8) }
+                    }
+                spaceStrip(home)
+            } else {
+                Spacer()
+            }
+            TaskCard(upkeep: queue.first, next: queue.dropFirst().first, total: queue.count)
+                .padding(.horizontal, 10)
+        }
+        .padding(.top, 4)
+        .padding(.bottom, 8)
     }
 
     private func afterScan() {
@@ -116,47 +115,45 @@ struct HomeView: View {
         }
     }
 
-    private var scanPrompt: some View {
+    private var scanButton: some View {
         Button { showScan = true } label: {
-            HStack(spacing: 12) {
-                Image(systemName: "camera.viewfinder").font(.title2)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Scan your home").font(.headline)
-                    Text("Walk each room once. Your real floor plan replaces this drawing, and appliances are found for you.")
-                        .font(.footnote)
-                        .foregroundStyle(Theme.secondary)
-                        .multilineTextAlignment(.leading)
-                }
-                Spacer(minLength: 0)
-            }
-            .padding(14)
-            .background(Theme.labelGround, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            Label("Scan your home", systemImage: "camera.viewfinder")
+                .font(.subheadline.weight(.semibold))
+                .padding(.horizontal, 14)
+                .frame(minHeight: 44)
+                .background(Theme.labelGround, in: Capsule())
+                .overlay(Capsule().strokeBorder(Theme.accent.opacity(0.6), lineWidth: 1))
         }
         .buttonStyle(.plain)
-        .padding(.horizontal, 16)
+        .foregroundStyle(Theme.accent)
+        .accessibilityHint("Walk each room once and your real floor plan replaces this drawing")
     }
 
     private func spaceStrip(_ home: Place) -> some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 10) {
+            HStack(spacing: 8) {
                 ForEach(home.sortedSpaces) { space in
+                    let state = space.worstState()
                     NavigationLink(value: space) {
-                        VStack(alignment: .leading, spacing: 6) {
+                        HStack(spacing: 6) {
+                            Image(systemName: state.symbol)
+                                .imageScale(.small)
+                                .foregroundStyle(state == .ok ? Theme.secondary : state.textColor)
                             Text(space.name)
-                                .font(.headline)
+                                .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(Theme.text)
-                            let state = space.worstState()
-                            StatusLabel(state: state, text: state == .ok ? "\(space.activeItems.count) things" : state.word)
                         }
-                        .padding(12)
-                        .frame(minWidth: 110, minHeight: 64, alignment: .leading)
-                        .background(Theme.labelGround, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                        .padding(.horizontal, 14)
+                        .frame(minHeight: 44)
+                        .background(state == .ok ? Theme.labelGround : state.pillColor, in: Capsule())
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel("\(space.name), \(state.word)")
                 }
             }
             .padding(.horizontal, 16)
         }
+        .scrollClipDisabled()
     }
 }
 
@@ -164,11 +161,13 @@ enum Route: Hashable {
     case allUpkeep
 }
 
-/// Today's one task. Done appears only when something is actually due or close.
+/// Today's one task, on raised slate with a thin gold edge so it reads as the most important thing.
+/// Done appears only when something is actually due or close. "All upkeep" lives here too.
 struct TaskCard: View {
     @Environment(\.modelContext) private var context
     let upkeep: Upkeep?
     let next: Upkeep?
+    var total: Int = 0
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -182,18 +181,13 @@ struct TaskCard: View {
                     Text(upkeep.detail.isEmpty ? name : "\(name) · \(upkeep.detail)")
                         .font(.subheadline)
                         .foregroundStyle(Theme.secondary)
+                        .lineLimit(2)
                 }
                 ViewThatFits {
                     HStack(spacing: 10) { doneButton(upkeep); laterMenu(upkeep) }
                     VStack(spacing: 8) { doneButton(upkeep); laterMenu(upkeep) }
                 }
-                .padding(.top, 4)
-                if let next {
-                    Text("Then: \(next.title) · \(Schedule.dueText(nextDue: next.nextDue))")
-                        .font(.footnote)
-                        .foregroundStyle(Theme.secondary)
-                        .frame(maxWidth: .infinity)
-                }
+                .padding(.top, 2)
             } else if let upkeep {
                 StatusPill(state: .ok, text: "All caught up")
                 Text("Nothing needs doing right now")
@@ -203,15 +197,44 @@ struct TaskCard: View {
                     .foregroundStyle(Theme.secondary)
             } else {
                 Text("Nothing scheduled yet")
-                    .font(.title2.bold())
+                    .font(.title3.bold())
                 Text("Scan your home or add things, and NVNTRY will tell you what each one needs.")
                     .font(.subheadline)
                     .foregroundStyle(Theme.secondary)
             }
+            if total > 0 {
+                Divider().overlay(Theme.secondary.opacity(0.3))
+                NavigationLink(value: Route.allUpkeep) {
+                    HStack {
+                        if let next, let upkeep, upkeep.state() >= .soon {
+                            Text("Then: \(next.title)")
+                                .font(.footnote)
+                                .foregroundStyle(Theme.secondary)
+                                .lineLimit(1)
+                        }
+                        Spacer(minLength: 8)
+                        Text("All upkeep (\(total))")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(Theme.accent)
+                        Image(systemName: "chevron.right")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(Theme.accent)
+                    }
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
         }
-        .padding(18)
+        .padding(.horizontal, 18)
+        .padding(.top, 16)
+        .padding(.bottom, 6)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 30, style: .continuous))
+        .background(Theme.labelGround, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 28, style: .continuous)
+                .strokeBorder(Theme.accent.opacity(0.45), lineWidth: 1)
+        )
     }
 
     private func doneButton(_ upkeep: Upkeep) -> some View {

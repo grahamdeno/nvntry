@@ -8,7 +8,7 @@ frosted glass for the task panel and tab bar, the house drawing as the hero. Tok
 ## Rules (one line each)
 
 - The house is the interface: the home screen is a drawing of the home, colored and labeled by status.
-- One task at a time on the home screen, in a glass panel; everything else is one tap away.
+- The home screen fits one screen with no scrolling: the house drawing takes the height that is left, room chips sit under it, and the task card (raised slate, thin gold edge) holds the one task and the link to All upkeep. It scrolls only at accessibility text sizes.
 - Status is never color alone: every state has a shape and a word (● OK, ▲ Soon or Due, ■ Overdue).
 - Actions are words, never icon-only. Every gesture (pinch, swipe) also has a button and a VoiceOver action.
 - Bottom bar: Home, Things, Records. Add is the + button. Room scan is not on the bar (setup and each space).
