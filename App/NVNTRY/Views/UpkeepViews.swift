@@ -182,6 +182,7 @@ struct HouseWalkView: View {
                         Text("See my list").font(.headline).frame(maxWidth: .infinity, minHeight: 50)
                     }
                     .buttonStyle(.borderedProminent)
+                    .foregroundStyle(Theme.onAccent)
                     Spacer()
                 }
             }

@@ -141,6 +141,7 @@ struct SetupView: View {
                         Text("Start the house walk").font(.headline).frame(maxWidth: .infinity, minHeight: 44)
                     }
                     .buttonStyle(.borderedProminent)
+                    .foregroundStyle(Theme.onAccent)
                 }
             }
             .navigationTitle("Welcome to NVNTRY")

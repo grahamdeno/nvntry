@@ -219,6 +219,7 @@ struct TaskCard: View {
             Text("Done").font(.headline).frame(maxWidth: .infinity, minHeight: 44)
         }
         .buttonStyle(.borderedProminent)
+        .foregroundStyle(Theme.onAccent)
         .buttonBorderShape(.capsule)
     }
 

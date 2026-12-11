@@ -20,18 +20,22 @@ extension Color {
 
 /// Design system tokens (docs/design-system/README.md). Contrast checked to WCAG AA.
 enum Theme {
-    static let ground = Color.dynamic(light: 0xDCE4EC, dark: 0x0F1419)
-    static let text = Color.dynamic(light: 0x12161C, dark: 0xEEF2F6)
-    static let secondary = Color.dynamic(light: 0x4A5562, dark: 0xA5B0BC)
-    static let accent = Color.dynamic(light: 0x0A64D6, dark: 0x4D9BFF)
-    static let dueFill = Color.dynamic(light: 0xFCDDB4, dark: 0x4A3415)
-    static let dueText = Color.dynamic(light: 0x6E3200, dark: 0xFFC98A)
+    // Palette from the app icon: slate background, gold wrench, platinum key. Contrast checked to WCAG AA.
+    static let ground = Color.dynamic(light: 0xF3F1EC, dark: 0x171A23)
+    static let text = Color.dynamic(light: 0x17191F, dark: 0xECEDEF)
+    static let secondary = Color.dynamic(light: 0x4E5360, dark: 0xA3A7B0)
+    static let accent = Color.dynamic(light: 0x8A5F14, dark: 0xDAAA62)
+    /// Text on a gold button: white in light mode, slate in dark mode (gold is too light for white text).
+    static let onAccent = Color.dynamic(light: 0xFFFFFF, dark: 0x171A23)
+    static let highlight = Color.dynamic(light: 0xF6E3BF, dark: 0xF9C059)
+    static let dueFill = Color.dynamic(light: 0xF6E3BF, dark: 0x3A2E17)
+    static let dueText = Color.dynamic(light: 0x7A4A00, dark: 0xF2C46E)
     static let overdueFill = Color.dynamic(light: 0xF7CBC6, dark: 0x4A1F1C)
     static let overdueText = Color.dynamic(light: 0x9B1C14, dark: 0xFF9B92)
-    static let floor = Color.dynamic(light: 0xF4F7FA, dark: 0x2A323C)
-    static let floorSide = Color.dynamic(light: 0xA9B5C2, dark: 0x11161C)
-    static let wall = Color.dynamic(light: 0x12161C, dark: 0xDCE4EC)
-    static let labelGround = Color.dynamic(light: 0xFFFFFF, dark: 0x1A2027)
+    static let floor = Color.dynamic(light: 0xFFFFFF, dark: 0x262B36)
+    static let floorSide = Color.dynamic(light: 0xC9C4B8, dark: 0x0E1016)
+    static let wall = Color.dynamic(light: 0x17191F, dark: 0xECEDEF)
+    static let labelGround = Color.dynamic(light: 0xFFFFFF, dark: 0x1F232D)
 }
 
 extension DueState {

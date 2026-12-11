@@ -257,6 +257,7 @@ struct RoomScanView: View {
                     Text("Review and save them").font(.headline).frame(maxWidth: .infinity, minHeight: 44)
                 }
                 .buttonStyle(.borderedProminent)
+                .foregroundStyle(Theme.onAccent)
                 Button("Start a new scan") { confirmStartOver = true }
                     .frame(minHeight: 44)
                     .confirmationDialog("Throw away the saved rooms?", isPresented: $confirmStartOver, titleVisibility: .visible) {
@@ -291,13 +292,15 @@ struct RoomScanView: View {
                         Button { controller.finishRoom() } label: {
                             Text("Done with this room").font(.headline).frame(maxWidth: .infinity, minHeight: 44)
                         }
-                        .buttonStyle(.borderedProminent).buttonBorderShape(.capsule)
+                        .buttonStyle(.borderedProminent)
+                        .foregroundStyle(Theme.onAccent).buttonBorderShape(.capsule)
                     } else if !controller.isProcessing {
                         Button { controller.startRoom() } label: {
                             Text(controller.captured.isEmpty ? "Start scanning" : "Scan the next room")
                                 .font(.headline).frame(maxWidth: .infinity, minHeight: 44)
                         }
-                        .buttonStyle(.borderedProminent).buttonBorderShape(.capsule)
+                        .buttonStyle(.borderedProminent)
+                        .foregroundStyle(Theme.onAccent).buttonBorderShape(.capsule)
                         if !controller.captured.isEmpty {
                             Button { finish() } label: {
                                 Text("Finish").font(.headline).frame(maxWidth: .infinity, minHeight: 44)
