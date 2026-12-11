@@ -19,7 +19,6 @@ struct DollhouseView: View {
                 if let room = layout.room(at: point) { onSelect(room) }
             }
         }
-        .frame(height: 280)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilitySummary)
         .accessibilityHint("Tap a room to open it.")

@@ -23,6 +23,7 @@ struct ThingDetailView: View {
                     }
                 }
             }
+            .listRowBackground(Theme.labelGround)
 
             Section("Upkeep") {
                 ForEach(item.sortedUpkeeps) { upkeep in
@@ -33,6 +34,7 @@ struct ThingDetailView: View {
                     Text(Defaults.source).font(.caption).foregroundStyle(Theme.secondary)
                 }
             }
+            .listRowBackground(Theme.labelGround)
 
             let age = Cost.ageYears(since: item.purchaseDate)
             if let fraction = Cost.lifeFraction(ageYears: age, expectedYears: item.expectedLifeYears), let age {
@@ -42,6 +44,7 @@ struct ThingDetailView: View {
                         .font(.footnote)
                         .foregroundStyle(Theme.secondary)
                 }
+                .listRowBackground(Theme.labelGround)
             }
 
             Section("Cost") {
@@ -50,6 +53,7 @@ struct ThingDetailView: View {
                     LabeledContent("Per year", value: Money.text(perYear))
                 }
             }
+            .listRowBackground(Theme.labelGround)
 
             Section("Details") {
                 if item.parent == nil, let home = places.first {
@@ -77,12 +81,14 @@ struct ThingDetailView: View {
                 Stepper("Expected life: \(Int(item.expectedLifeYears)) years", value: $item.expectedLifeYears, in: 0...60, step: 1)
                 TextField("Notes", text: $item.notes, axis: .vertical)
             }
+            .listRowBackground(Theme.labelGround)
 
             if item.parent?.parent == nil {
                 Section(item.parent == nil ? "Components" : "Parts") {
                     ForEach(item.activeChildren) { ItemRow(item: $0) }
                     Button(item.parent == nil ? "Add a component" : "Add a part") { showAddComponent = true }
                 }
+                .listRowBackground(Theme.labelGround)
             }
 
             Section("History") {
@@ -107,6 +113,7 @@ struct ThingDetailView: View {
                 }
                 Button("Log work") { showLog = true }
             }
+            .listRowBackground(Theme.labelGround)
 
             Section {
                 if item.archivedAt == nil {
@@ -117,7 +124,9 @@ struct ThingDetailView: View {
             } footer: {
                 Text("Owned before keeps the history. Nothing is deleted.")
             }
+            .listRowBackground(Theme.labelGround)
         }
+        .themedList()
         .navigationTitle(item.name)
         .navigationBarTitleDisplayMode(.inline)
         .onDisappear { Actions.save(context) }

@@ -46,6 +46,7 @@ Newest first. Refined decisions only, never Graham's own words. Discovery decisi
 
 | Date | Decision | Why |
 |---|---|---|
+| 11 Dec 2026 | App icon: a gold wrench and a platinum key crossed on a slate background | Replaces the first-build floor plan placeholder |
 | 10 Dec 2026 | Second test build: room scan into the floor plan with appliances and a 3D model, first house walk, label scan, all-upkeep list, edit upkeep, Undo, work history, and the fixes from Fable's audit | Graham found build 1001 not useful; Fable's audit set the order |
 | 10 Dec 2026 | iCloud sync is not claimed in test builds until the CloudKit Production schema is deployed (needs one development build, then a console deploy) | Fable audit finding 2 |
 | 10 Dec 2026 | Build the first test build in NVNTRY Product (Opus), skipping shaped Ready stories, the Sonnet build and a separate code review for this build; the review happens before 1.0 scope freezes | Graham's call, to get the app on his phone sooner |
@@ -63,7 +64,7 @@ Newest first. Refined decisions only, never Graham's own words. Discovery decisi
 
 - **1.0:** not yet planned. Candidate items: E1 to E9.
 - **Purchases approved:** none.
-- **Go-aheads:** test build: 1.0 from b77131b, 10 Dec 2026 (Graham: "go ahead and get it in TestFlight"); test build: 1.0 (1002) from 8892303, 10 Dec 2026, after Fable's re-check passed (Graham: "when it's good, get it to TestFlight").
+- **Go-aheads:** test build: 1.0 from b77131b, 10 Dec 2026 (Graham: "go ahead and get it in TestFlight"); test build: 1.0 (1002) from 8892303, 10 Dec 2026, after Fable's re-check passed (Graham: "when it's good, get it to TestFlight"); test build: 1.0 (1003) from 597d36a, 11 Dec 2026, new icon and palette (Graham: "get it into TestFlight"); test build: 1.0 (1004) from b1a1f11, 11 Dec 2026, palette across every screen (Graham: "test build"); test build: 1.0 (1005) from 5865bb8, 11 Dec 2026, one-screen home (Graham: "test build").
 
 ## Dated checks
 

@@ -8,7 +8,7 @@ frosted glass for the task panel and tab bar, the house drawing as the hero. Tok
 ## Rules (one line each)
 
 - The house is the interface: the home screen is a drawing of the home, colored and labeled by status.
-- One task at a time on the home screen, in a glass panel; everything else is one tap away.
+- The home screen fits one screen with no scrolling: the house drawing takes the height that is left, room chips sit under it, and the task card (raised slate, thin gold edge) holds the one task and the link to All upkeep. It scrolls only at accessibility text sizes.
 - Status is never color alone: every state has a shape and a word (● OK, ▲ Soon or Due, ■ Overdue).
 - Actions are words, never icon-only. Every gesture (pinch, swipe) also has a button and a VoiceOver action.
 - Bottom bar: Home, Things, Records. Add is the + button. Room scan is not on the bar (setup and each space).
@@ -21,18 +21,25 @@ frosted glass for the task panel and tab bar, the house drawing as the hero. Tok
 
 ### Color (light / dark)
 
-| Role | Light | Dark | Checked against | Contrast (light / dark) |
-|---|---|---|---|---|
-| Ground | #DCE4EC | #0F1419 | | |
-| Text | #12161C | #EEF2F6 | Ground | 14.1 / 16.5 |
-| Secondary text | #4A5562 | #A5B0BC | Ground | 5.9 / 8.4 |
-| Accent (buttons, links) | #0A64D6 | #4D9BFF | Text on accent: white / #0F1419 | 5.5 / 6.6 |
-| Due fill / text | #FCDDB4 / #6E3200 | #4A3415 / #FFC98A | each other | 7.6 / 7.8 |
-| Overdue fill / text | #F7CBC6 / #9B1C14 | #4A1F1C / #FF9B92 | each other | 5.6 / 6.9 |
-| Floor (OK room) | #F4F7FA | #2A323C | | |
-| Floor side (depth) | #A9B5C2 | #11161C | | |
-| Walls | #12161C | #DCE4EC | | |
-| Label ground | #FFFFFF | #1A2027 | | |
+Taken from the app icon: slate background, gold wrench, platinum key (11 December 2026). Dark mode uses the icon
+colors directly; light mode deepens the gold so text stays readable.
+
+| Role | Light | Dark | Contrast (light / dark) |
+|---|---|---|---|
+| Ground | #F3F1EC warm paper | #171A23 icon slate | |
+| Card and label ground | #FFFFFF | #1F232D raised slate | |
+| Text | #17191F | #ECEDEF | 15.6 / 14.8 on ground |
+| Secondary text | #4E5360 | #A3A7B0 platinum | 6.8 / 7.2 on ground |
+| Accent (buttons, links, tint) | #8A5F14 deep gold | #DAAA62 icon gold | 5.0 / 8.2 on ground |
+| Text on accent buttons | #FFFFFF | #171A23 | 5.6 / 8.2 |
+| Highlight | #F6E3BF | #F9C059 | |
+| Due fill / text | #F6E3BF / #7A4A00 | #3A2E17 / #F2C46E | 5.9 / 8.2 |
+| Overdue fill / text | #F7CBC6 / #9B1C14 | #4A1F1C / #FF9B92 | 5.6 / 6.9 |
+| Floor (OK room) | #FFFFFF | #262B36 | |
+| Floor side (depth) | #C9C4B8 | #0E1016 | |
+| Walls | #17191F | #ECEDEF | |
+
+Due now shares the gold family with the brand; Overdue stays red, and every status also has a shape and a word.
 
 ### Type
 
@@ -57,6 +64,5 @@ space names), Body, Subheadline (details), Footnote semibold (status), Caption s
 
 ## Icon and brand
 
-First-build placeholder: the house drawing in white on accent blue, one room in the due color
-(`App/NVNTRY/Assets.xcassets/AppIcon.appiconset/AppIcon.png`). Final icon options come on the design canvas for
-Graham to pick.
+App icon (11 December 2026): a gold wrench and a platinum key crossed on a slate background
+(`App/NVNTRY/Assets.xcassets/AppIcon.appiconset/AppIcon.png`).

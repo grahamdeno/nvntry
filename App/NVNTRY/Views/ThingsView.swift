@@ -20,6 +20,7 @@ struct ThingsView: View {
                         Section(space.name) {
                             ForEach(things) { ItemRow(item: $0) }
                         }
+                        .listRowBackground(Theme.labelGround)
                     }
                 }
                 let gone = filtered(archived)
@@ -27,9 +28,11 @@ struct ThingsView: View {
                     Section("Owned before") {
                         ForEach(gone) { ItemRow(item: $0) }
                     }
+                    .listRowBackground(Theme.labelGround)
                 }
             }
             .searchable(text: $search, prompt: "Search things")
+            .themedList()
             .navigationTitle("Things")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -88,6 +91,7 @@ struct SpaceView: View {
                         UpkeepRow(upkeep: upkeep) { editing = upkeep }
                     }
                 }
+                .listRowBackground(Theme.labelGround)
             }
             Section("Things") {
                 if space.activeItems.isEmpty {
@@ -96,10 +100,13 @@ struct SpaceView: View {
                 ForEach(space.activeItems) { ItemRow(item: $0) }
                 Button("Add a thing here") { showAdd = true }
             }
+            .listRowBackground(Theme.labelGround)
             Section("Space") {
                 TextField("Name", text: $space.name)
             }
+            .listRowBackground(Theme.labelGround)
         }
+        .themedList()
         .navigationTitle(space.name)
         .sheet(isPresented: $showAdd) { AddSheet(preselectedSpace: space) }
         .sheet(item: $editing) { EditUpkeepSheet(upkeep: $0) }

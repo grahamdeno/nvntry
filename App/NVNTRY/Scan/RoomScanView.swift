@@ -241,6 +241,8 @@ struct RoomScanView: View {
                 Button("Close") { dismiss() }.buttonStyle(.borderedProminent)
             }
             .padding(32)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .themedScreen()
         }
     }
 
@@ -257,6 +259,7 @@ struct RoomScanView: View {
                     Text("Review and save them").font(.headline).frame(maxWidth: .infinity, minHeight: 44)
                 }
                 .buttonStyle(.borderedProminent)
+                .foregroundStyle(Theme.onAccent)
                 Button("Start a new scan") { confirmStartOver = true }
                     .frame(minHeight: 44)
                     .confirmationDialog("Throw away the saved rooms?", isPresented: $confirmStartOver, titleVisibility: .visible) {
@@ -270,6 +273,8 @@ struct RoomScanView: View {
                 Button("Close") { dismiss() }.frame(minHeight: 44)
             }
             .padding(32)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .themedScreen()
         }
     }
 
@@ -291,13 +296,15 @@ struct RoomScanView: View {
                         Button { controller.finishRoom() } label: {
                             Text("Done with this room").font(.headline).frame(maxWidth: .infinity, minHeight: 44)
                         }
-                        .buttonStyle(.borderedProminent).buttonBorderShape(.capsule)
+                        .buttonStyle(.borderedProminent)
+                        .foregroundStyle(Theme.onAccent).buttonBorderShape(.capsule)
                     } else if !controller.isProcessing {
                         Button { controller.startRoom() } label: {
                             Text(controller.captured.isEmpty ? "Start scanning" : "Scan the next room")
                                 .font(.headline).frame(maxWidth: .infinity, minHeight: 44)
                         }
-                        .buttonStyle(.borderedProminent).buttonBorderShape(.capsule)
+                        .buttonStyle(.borderedProminent)
+                        .foregroundStyle(Theme.onAccent).buttonBorderShape(.capsule)
                         if !controller.captured.isEmpty {
                             Button { finish() } label: {
                                 Text("Finish").font(.headline).frame(maxWidth: .infinity, minHeight: 44)
@@ -365,6 +372,7 @@ struct ScanReviewView: View {
                             .font(.footnote).foregroundStyle(Theme.secondary)
                     }
                 }
+                .listRowBackground(Theme.labelGround)
                 ForEach($drafts) { $room in
                     Section {
                         TextField("Room name", text: $room.name).font(.headline)
@@ -379,11 +387,13 @@ struct ScanReviewView: View {
                             Toggle(thing.name, isOn: $thing.include)
                         }
                     }
+                    .listRowBackground(Theme.labelGround)
                 }
             }
             .confirmationDialog("Throw away this scan?", isPresented: $confirmDiscard, titleVisibility: .visible) {
                 Button("Throw away", role: .destructive) { onDiscard() }
             }
+            .themedList()
             .navigationTitle("Your scan")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
