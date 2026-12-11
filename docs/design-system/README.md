@@ -57,6 +57,5 @@ space names), Body, Subheadline (details), Footnote semibold (status), Caption s
 
 ## Icon and brand
 
-First-build placeholder: the house drawing in white on accent blue, one room in the due color
-(`App/NVNTRY/Assets.xcassets/AppIcon.appiconset/AppIcon.png`). Final icon options come on the design canvas for
-Graham to pick.
+App icon (11 December 2026): a gold wrench and a platinum key crossed on a slate background
+(`App/NVNTRY/Assets.xcassets/AppIcon.appiconset/AppIcon.png`).

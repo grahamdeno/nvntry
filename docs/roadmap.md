@@ -46,6 +46,7 @@ Newest first. Refined decisions only, never Graham's own words. Discovery decisi
 
 | Date | Decision | Why |
 |---|---|---|
+| 11 Dec 2026 | App icon: a gold wrench and a platinum key crossed on a slate background | Replaces the first-build floor plan placeholder |
 | 10 Dec 2026 | Second test build: room scan into the floor plan with appliances and a 3D model, first house walk, label scan, all-upkeep list, edit upkeep, Undo, work history, and the fixes from Fable's audit | Graham found build 1001 not useful; Fable's audit set the order |
 | 10 Dec 2026 | iCloud sync is not claimed in test builds until the CloudKit Production schema is deployed (needs one development build, then a console deploy) | Fable audit finding 2 |
 | 10 Dec 2026 | Build the first test build in NVNTRY Product (Opus), skipping shaped Ready stories, the Sonnet build and a separate code review for this build; the review happens before 1.0 scope freezes | Graham's call, to get the app on his phone sooner |
