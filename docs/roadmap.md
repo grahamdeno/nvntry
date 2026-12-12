@@ -46,6 +46,9 @@ Newest first. Refined decisions only, never Graham's own words. Discovery decisi
 
 | Date | Decision | Why |
 |---|---|---|
+| 11 Dec 2026 | E10 Homes and vehicles approved: vehicles on their own tab, belonging to a home; more than one home with a switcher; vehicles move between homes | A car isn't a room; a second home needs its own vehicles |
+| 11 Dec 2026 | Vehicles are free; a second home and partner sharing are in the one-time unlock | Most owners have a car; extra homes are the power use |
+| 11 Dec 2026 | The old "Vehicle" thing in the Garage moves to Owned before; vehicles start fresh | Graham chose to start fresh |
 | 11 Dec 2026 | App icon: a gold wrench and a platinum key crossed on a slate background | Replaces the first-build floor plan placeholder |
 | 10 Dec 2026 | Second test build: room scan into the floor plan with appliances and a 3D model, first house walk, label scan, all-upkeep list, edit upkeep, Undo, work history, and the fixes from Fable's audit | Graham found build 1001 not useful; Fable's audit set the order |
 | 10 Dec 2026 | iCloud sync is not claimed in test builds until the CloudKit Production schema is deployed (needs one development build, then a console deploy) | Fable audit finding 2 |
@@ -237,6 +240,21 @@ As a seller, I want to hand the whole home's record to the buyer so that they ge
 **Open questions:** none yet.
 
 **Steps:** technical test (Sonnet); stories (Opus); build (Sonnet); review (Opus).
+
+### E10. Epic: Homes and vehicles (approved 11 December 2026)
+**Goal:** Each home is its own place with its own vehicles, and you can switch between homes.
+
+**Context:** A vehicle was a thing in the Garage space, which mixed rooms and cars and failed for a second home.
+
+- Story 1, Vehicles tab: the vehicles at the home being viewed, each with next upkeep and status; new vehicles get typical upkeep by months or miles.
+- Story 2, More than one home: add a home and switch from its name at the top; Home, Things, Vehicles and Records follow.
+- Story 3, Moving a vehicle: its upkeep and history go with it.
+
+**Out of scope:** switching homes by location; sharing a home (E9).
+
+**Data change:** additive only (new fields with defaults: home id, vehicle link and odometer on things, miles on upkeep). Lightweight migration, nothing removed. Reviewed by Opus; approved by Graham with the epic.
+
+**Steps:** build (Opus, NVNTRY Product, at Graham's request); review (Fable).
 
 ## Small follow-ups
 

@@ -10,6 +10,7 @@ enum Defaults {
         let title: String
         let months: Int
         let detail: String
+        var miles: Double = 0
     }
 
     struct Category: Identifiable {
@@ -77,9 +78,6 @@ enum Defaults {
         Category(name: "Garage door opener", space: "Garage", lifeYears: 12, upkeeps: [
             StarterUpkeep(title: "Lubricate and test the garage door", months: 12, detail: "Check that it reverses when blocked."),
         ], houseOnly: true, onByDefault: true),
-        Category(name: "Vehicle", space: "Garage", lifeYears: 0, upkeeps: [
-            StarterUpkeep(title: "Oil change", months: 6, detail: "Or by miles, whichever comes first. Check your manual."),
-        ], houseOnly: true, onByDefault: true),
         Category(name: "Range and oven", space: "Kitchen", lifeYears: 15, upkeeps: [
             StarterUpkeep(title: "Clean the oven", months: 6, detail: ""),
         ], houseOnly: false, onByDefault: false),
@@ -98,6 +96,16 @@ enum Defaults {
         Category(name: "Gutters", space: "Outside", lifeYears: 20, upkeeps: [
             StarterUpkeep(title: "Clean the gutters", months: 6, detail: ""),
         ], houseOnly: true, onByDefault: true),
+    ]
+
+    /// Typical vehicle upkeep, by time or miles, whichever comes first. Check your owner's manual.
+    static let vehicleUpkeeps: [StarterUpkeep] = [
+        StarterUpkeep(title: "Oil change", months: 6, detail: "Or as your owner's manual says.", miles: 5_000),
+        StarterUpkeep(title: "Rotate the tires", months: 6, detail: "", miles: 6_000),
+        StarterUpkeep(title: "Replace the engine air filter", months: 12, detail: "", miles: 15_000),
+        StarterUpkeep(title: "Check tire pressure", months: 1, detail: "Including the spare."),
+        StarterUpkeep(title: "Replace the wiper blades", months: 12, detail: ""),
+        StarterUpkeep(title: "Registration and inspection", months: 12, detail: "Check your state's dates."),
     ]
 
     static func category(named name: String) -> Category? {

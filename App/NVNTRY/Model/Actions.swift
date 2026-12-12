@@ -31,15 +31,18 @@ enum Actions {
     static func markDone(_ upkeep: Upkeep, cost: Double = 0, note: String = "", date: Date = Date(), in context: ModelContext) {
         let previousLastDone = upkeep.lastDone
         let previousPostponed = upkeep.postponedUntil
+        let previousMiles = upkeep.lastDoneMiles
         let log = WorkLog(title: upkeep.title, date: date, cost: cost, note: note)
         context.insert(log)
         log.item = upkeep.item
         // Logging an older date never moves the schedule backward.
         if date > upkeep.lastDone { upkeep.lastDone = date }
+        if let vehicle = upkeep.item?.vehicleRoot, vehicle.odometer > 0 { upkeep.lastDoneMiles = vehicle.odometer }
         upkeep.postponedUntil = nil
         save(context)
         AppStatus.shared.offerUndo("Marked done: \(upkeep.title)") {
             upkeep.lastDone = previousLastDone
+            upkeep.lastDoneMiles = previousMiles
             upkeep.postponedUntil = previousPostponed
             context.delete(log)
             save(context)
@@ -123,7 +126,8 @@ enum Actions {
 
     /// First run: a home with starter spaces and the picked things. The house walk then asks when
     /// each was last done.
-    static func makeHome(name: String, isHouse: Bool, picked: [Defaults.Category], in context: ModelContext) {
+    @discardableResult
+    static func makeHome(name: String, isHouse: Bool, picked: [Defaults.Category], in context: ModelContext) -> Place {
         let place = Place(name: name.isEmpty ? "Home" : name, kind: .home)
         context.insert(place)
         var byName: [String: Space] = [:]
@@ -138,30 +142,67 @@ enum Actions {
             addThing(name: category.name, category: category.name, to: byName[category.space], in: context)
         }
         save(context)
+        return place
     }
 
-    /// Two iPhones that each set up a home before iCloud caught up: keep the oldest home and move
-    /// the other's spaces into it, joining spaces that share a name. Only the emptied home is deleted.
-    static func mergeDuplicateHomes(in context: ModelContext) {
-        let homes = ((try? context.fetch(FetchDescriptor<Place>())) ?? [])
-            .filter { $0.kindRaw == PlaceKind.home.rawValue }
-            .sorted { $0.createdAt < $1.createdAt }
-        guard homes.count > 1, let keep = homes.first else { return }
-        for other in homes.dropFirst() {
-            for space in other.sortedSpaces {
-                if let match = keep.sortedSpaces.first(where: { $0.name.caseInsensitiveCompare(space.name) == .orderedSame }) {
-                    for item in space.items ?? [] { item.space = match }
-                    space.items = []
-                    space.place = nil
-                    context.delete(space)
-                } else {
-                    space.place = keep
-                }
+    /// A vehicle belongs to a home, not to a room. Typical upkeep comes by time or miles.
+    @discardableResult
+    static func addVehicle(name: String, make: String, model: String, odometer: Double, withUpkeep: Bool,
+                           to home: Place, in context: ModelContext) -> Item {
+        let vehicle = Item(name: name, category: "Vehicle")
+        context.insert(vehicle)
+        vehicle.kindRaw = "vehicle"
+        vehicle.vehicleHome = home
+        vehicle.make = make
+        vehicle.modelNumber = model
+        if odometer > 0 {
+            vehicle.odometer = odometer
+            vehicle.odometerFirst = odometer
+            vehicle.odometerUpdated = Date()
+            vehicle.odometerFirstDate = Date()
+        }
+        if withUpkeep {
+            for starter in Defaults.vehicleUpkeeps {
+                let upkeep = Upkeep(title: starter.title, intervalMonths: starter.months, detail: starter.detail)
+                context.insert(upkeep)
+                upkeep.intervalMiles = starter.miles
+                upkeep.lastDoneMiles = odometer
+                upkeep.item = vehicle
             }
-            other.spaces = []
-            context.delete(other)
         }
         save(context)
+        return vehicle
+    }
+
+    static func updateOdometer(_ vehicle: Item, to miles: Double, in context: ModelContext) {
+        guard miles > 0 else { return }
+        if vehicle.odometerFirstDate == nil || miles < vehicle.odometerFirst {
+            vehicle.odometerFirst = miles
+            vehicle.odometerFirstDate = Date()
+        }
+        vehicle.odometer = miles
+        vehicle.odometerUpdated = Date()
+        save(context)
+    }
+
+    /// One-time tidy-ups for data made by earlier test builds: every home gets an id, and the old
+    /// "Vehicle" thing in a room moves to Owned before (vehicles now live on their own tab).
+    static func upgradeOldData(in context: ModelContext) {
+        let places = (try? context.fetch(FetchDescriptor<Place>())) ?? []
+        var changed = false
+        for place in places where place.uid.isEmpty {
+            place.uid = UUID().uuidString
+            changed = true
+        }
+        if !UserDefaults.standard.bool(forKey: "retiredRoomVehicles") {
+            let items = (try? context.fetch(FetchDescriptor<Item>())) ?? []
+            for item in items where item.category == "Vehicle" && !item.isVehicle && item.archivedAt == nil {
+                item.archivedAt = Date()
+                changed = true
+            }
+            UserDefaults.standard.set(true, forKey: "retiredRoomVehicles")
+        }
+        if changed { save(context) }
     }
 
     /// Saves a reviewed room scan. Scanned rooms get their real footprint (matched to existing spaces

@@ -8,6 +8,7 @@ struct HomeView: View {
     @Query private var upkeeps: [Upkeep]
     @AppStorage("needsHouseWalk") private var needsHouseWalk = false
     @AppStorage("houseWalkOffered") private var houseWalkOffered = false
+    @AppStorage(CurrentHome.key) private var currentHomeID = ""
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var path = NavigationPath()
     @State private var showAdd = false
@@ -17,13 +18,11 @@ struct HomeView: View {
     @State private var showModel = false
     @State private var hasModel = ScanMapping.hasModel
 
-    private var home: Place? {
-        places.first { $0.kindRaw == PlaceKind.home.rawValue } ?? places.first
-    }
+    private var home: Place? { CurrentHome.pick(places, id: currentHomeID) }
 
-    /// One task at a time: the soonest upkeep on anything still owned.
+    /// One task at a time: the soonest upkeep on anything still owned at this home, vehicles included.
     private var queue: [Upkeep] {
-        upkeeps.filter { $0.isActive }.sorted { $0.nextDue < $1.nextDue }
+        upkeeps.filter { $0.isActive && $0.item?.home == home }.sorted { $0.nextDue < $1.nextDue }
     }
 
     var body: some View {
@@ -39,6 +38,7 @@ struct HomeView: View {
             .navigationTitle(home?.name ?? "Home")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItem(placement: .principal) { HomeSwitcher() }
                 if hasModel {
                     ToolbarItem(placement: .topBarLeading) {
                         Button { showModel = true } label: { Label("3D model", systemImage: "cube") }

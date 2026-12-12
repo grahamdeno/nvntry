@@ -7,6 +7,7 @@ struct AddSheet: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     @Query(sort: \Place.createdAt) private var places: [Place]
+    @AppStorage(CurrentHome.key) private var currentHomeID = ""
     var preselectedSpace: Space?
 
     @State private var kind: Kind = .thing
@@ -16,7 +17,7 @@ struct AddSheet: View {
     @State private var purchaseDate: Date?
     @State private var price: Double = 0
 
-    private var home: Place? { places.first }
+    private var home: Place? { preselectedSpace?.place ?? CurrentHome.pick(places, id: currentHomeID) }
     private var spaces: [Space] { home?.sortedSpaces ?? [] }
 
     var body: some View {

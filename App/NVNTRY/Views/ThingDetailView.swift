@@ -25,6 +25,10 @@ struct ThingDetailView: View {
             }
             .listRowBackground(Theme.labelGround)
 
+            if item.isVehicle {
+                OdometerSection(vehicle: item)
+            }
+
             Section("Upkeep") {
                 ForEach(item.sortedUpkeeps) { upkeep in
                     UpkeepRow(upkeep: upkeep, showsItem: false) { editing = upkeep }
@@ -56,7 +60,7 @@ struct ThingDetailView: View {
             .listRowBackground(Theme.labelGround)
 
             Section("Details") {
-                if item.parent == nil, let home = places.first {
+                if item.parent == nil, !item.isVehicle, let home = item.home {
                     Picker("Space", selection: $item.space) {
                         ForEach(home.sortedSpaces) { Text($0.name).tag(Optional($0)) }
                     }

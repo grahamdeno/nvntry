@@ -124,3 +124,33 @@ final class LabelBrandTests: XCTestCase {
         XCTAssertNil(LabelScanner.guessField(for: "Snap-on"))
     }
 }
+
+final class MileageTests: XCTestCase {
+    func testRateNeedsAWeekOfReadings() {
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        XCTAssertNil(Schedule.milesPerDay(first: 1000, firstDate: start, latest: 1100, latestDate: start.addingTimeInterval(3 * 86_400)))
+        XCTAssertEqual(Schedule.milesPerDay(first: 1000, firstDate: start, latest: 1400, latestDate: start.addingTimeInterval(10 * 86_400))!, 40, accuracy: 0.001)
+    }
+
+    func testMileDueProjectsFromRate() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        // 1,000 miles left at 50 a day: 20 days out.
+        let due = Schedule.mileDue(lastDoneMiles: 50_000, intervalMiles: 5_000, odometer: 54_000, odometerDate: now, milesPerDay: 50, now: now)!
+        XCTAssertEqual(due.timeIntervalSince(now) / 86_400, 20, accuracy: 0.001)
+    }
+
+    func testPastTheMilesIsDueNow() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let due = Schedule.mileDue(lastDoneMiles: 50_000, intervalMiles: 5_000, odometer: 56_000, odometerDate: now, milesPerDay: 30, now: now)
+        XCTAssertEqual(due, now)
+    }
+
+    func testNoOdometerMeansTimeOnly() {
+        XCTAssertNil(Schedule.mileDue(lastDoneMiles: 0, intervalMiles: 5_000, odometer: 0, odometerDate: nil, milesPerDay: nil))
+    }
+
+    func testVehicleDefaults() {
+        XCTAssertNil(Defaults.category(named: "Vehicle"))
+        XCTAssertTrue(Defaults.vehicleUpkeeps.contains { $0.title == "Oil change" && $0.miles == 5_000 })
+    }
+}

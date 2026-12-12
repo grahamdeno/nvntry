@@ -4,17 +4,20 @@ import SwiftUI
 struct ThingsView: View {
     @Query(sort: \Place.createdAt) private var places: [Place]
     @Query private var items: [Item]
+    @AppStorage(CurrentHome.key) private var currentHomeID = ""
+
+    private var home: Place? { CurrentHome.pick(places, id: currentHomeID) }
     @State private var search = ""
     @State private var showAdd = false
 
     private var archived: [Item] {
-        items.filter { $0.archivedAt != nil }.sorted { $0.name < $1.name }
+        items.filter { $0.archivedAt != nil && $0.vehicleRoot == nil && $0.home == home }.sorted { $0.name < $1.name }
     }
 
     var body: some View {
         NavigationStack {
             List {
-                ForEach(places.flatMap { $0.sortedSpaces }) { space in
+                ForEach(home?.sortedSpaces ?? []) { space in
                     let things = filtered(space.activeItems)
                     if !things.isEmpty {
                         Section(space.name) {
@@ -34,6 +37,7 @@ struct ThingsView: View {
             .searchable(text: $search, prompt: "Search things")
             .themedList()
             .navigationTitle("Things")
+            .toolbar { ToolbarItem(placement: .principal) { HomeSwitcher() } }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { showAdd = true } label: { Label("Add", systemImage: "plus") }

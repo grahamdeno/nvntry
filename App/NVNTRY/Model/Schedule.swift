@@ -72,6 +72,32 @@ enum LastDoneAnswer: CaseIterable {
     }
 }
 
+/// Pure mileage math for vehicles.
+enum Mileage {
+    /// Used until there are two readings at least a week apart: about 12,800 miles a year.
+    static let defaultMilesPerDay = 35.0
+}
+
+extension Schedule {
+    static func milesPerDay(first: Double, firstDate: Date?, latest: Double, latestDate: Date?) -> Double? {
+        guard let firstDate, let latestDate, latest > first else { return nil }
+        let days = latestDate.timeIntervalSince(firstDate) / 86_400
+        guard days >= 7 else { return nil }
+        return (latest - first) / days
+    }
+
+    /// When the odometer is expected to reach the next service, from the last reading and the rate of driving.
+    static func mileDue(lastDoneMiles: Double, intervalMiles: Double, odometer: Double, odometerDate: Date?,
+                        milesPerDay: Double?, now: Date = Date()) -> Date? {
+        guard intervalMiles > 0, odometer > 0 else { return nil }
+        let from = odometerDate ?? now
+        let remaining = lastDoneMiles + intervalMiles - odometer
+        if remaining <= 0 { return from }
+        let rate = (milesPerDay ?? 0) > 0 ? milesPerDay! : Mileage.defaultMilesPerDay
+        return from.addingTimeInterval(remaining / rate * 86_400)
+    }
+}
+
 /// Pure cost and lifespan math.
 enum Cost {
     static let secondsPerYear = 365.25 * 86_400

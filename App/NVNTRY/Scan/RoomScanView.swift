@@ -200,6 +200,7 @@ struct RoomScanView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var context
     @Query(sort: \Place.createdAt) private var places: [Place]
+    @AppStorage(CurrentHome.key) private var currentHomeID = ""
     @StateObject private var controller = RoomScanController()
     @State private var drafts: [ScannedRoom]?
     @State private var saved: [CapturedRoom] = ScanStore.load()
@@ -213,7 +214,7 @@ struct RoomScanView: View {
                 unsupported
             } else if let drafts {
                 ScanReviewView(drafts: drafts, hasScannedBefore: scannedBefore) { reviewed, anotherFloor in
-                    if let home = places.first {
+                    if let home = CurrentHome.pick(places, id: currentHomeID) {
                         Actions.applyScan(reviewed, anotherFloor: anotherFloor, to: home, in: context)
                     }
                     ScanStore.clear()

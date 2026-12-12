@@ -4,9 +4,14 @@ import SwiftUI
 /// Every scheduled upkeep, grouped by how urgent it is. Tap to edit; Done is right there.
 struct AllUpkeepView: View {
     @Query private var upkeeps: [Upkeep]
+    @Query(sort: \Place.createdAt) private var places: [Place]
+    @AppStorage(CurrentHome.key) private var currentHomeID = ""
     @State private var editing: Upkeep?
 
-    private var active: [Upkeep] { upkeeps.filter { $0.isActive }.sorted { $0.nextDue < $1.nextDue } }
+    private var home: Place? { CurrentHome.pick(places, id: currentHomeID) }
+    private var active: [Upkeep] {
+        upkeeps.filter { $0.isActive && $0.item?.home == home }.sorted { $0.nextDue < $1.nextDue }
+    }
 
     var body: some View {
         List {
@@ -50,7 +55,7 @@ struct UpkeepRow: View {
                         Text([item.name, item.homeSpace?.name].compactMap { $0 }.joined(separator: " · "))
                             .font(.footnote).foregroundStyle(Theme.secondary)
                     }
-                    StatusLabel(state: upkeep.state(), text: "\(Schedule.dueText(nextDue: upkeep.nextDue)) · every \(upkeep.intervalMonths) mo")
+                    StatusLabel(state: upkeep.state(), text: "\(Schedule.dueText(nextDue: upkeep.nextDue)) · \(upkeep.intervalText)")
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
@@ -76,6 +81,18 @@ struct EditUpkeepSheet: View {
                 Section {
                     TextField("What needs doing", text: $upkeep.title)
                     Stepper("Every \(upkeep.intervalMonths) months", value: $upkeep.intervalMonths, in: 1...120)
+                    if upkeep.item?.vehicleRoot != nil {
+                        LabeledContent("Or every") {
+                            TextField("Miles", value: $upkeep.intervalMiles, format: .number)
+                                .keyboardType(.numberPad)
+                                .multilineTextAlignment(.trailing)
+                        }
+                        LabeledContent("Miles when last done") {
+                            TextField("Miles", value: $upkeep.lastDoneMiles, format: .number)
+                                .keyboardType(.numberPad)
+                                .multilineTextAlignment(.trailing)
+                        }
+                    }
                     DatePicker("Last done", selection: $upkeep.lastDone, in: ...Date(), displayedComponents: .date)
                     TextField("Notes, like the filter size", text: $upkeep.detail, axis: .vertical)
                 } footer: {
@@ -130,6 +147,8 @@ struct HouseWalkView: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage("needsHouseWalk") private var needsHouseWalk = false
     @Query private var upkeeps: [Upkeep]
+    @Query(sort: \Place.createdAt) private var places: [Place]
+    @AppStorage(CurrentHome.key) private var currentHomeID = ""
     @State private var order: [PersistentIdentifier] = []
     @State private var index = 0
     @State private var scanningItem: Item?
@@ -213,8 +232,9 @@ struct HouseWalkView: View {
             .onAppear {
                 if order.isEmpty {
                     let cutoff = Date().addingTimeInterval(-900)
+                    let home = CurrentHome.pick(places, id: currentHomeID)
                     order = upkeeps
-                        .filter { $0.isActive && (!onlyRecent || ($0.item?.createdAt ?? .distantPast) > cutoff) }
+                        .filter { $0.isActive && $0.item?.home == home && (!onlyRecent || ($0.item?.createdAt ?? .distantPast) > cutoff) }
                         .sorted {
                             ($0.item?.homeSpace?.sortIndex ?? 0, $0.item?.name ?? "", $0.title) <
                                 ($1.item?.homeSpace?.sortIndex ?? 0, $1.item?.name ?? "", $1.title)

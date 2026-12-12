@@ -18,6 +18,7 @@ struct RootView: View {
                 TabView {
                     Tab("Home", systemImage: "house") { HomeView() }
                     Tab("Things", systemImage: "list.bullet") { ThingsView() }
+                    Tab("Vehicles", systemImage: "car") { VehiclesView() }
                     Tab("Records", systemImage: "doc.text") { RecordsView() }
                 }
                 .tint(Theme.accent)
@@ -33,11 +34,8 @@ struct RootView: View {
             Text(status.errorMessage ?? "")
         }
         .task {
-            Actions.mergeDuplicateHomes(in: context)
+            Actions.upgradeOldData(in: context)
             Notifications.reschedule(context: context)
-        }
-        .onChange(of: places.count) { _, count in
-            if count > 1 { Actions.mergeDuplicateHomes(in: context) }
         }
     }
 
@@ -160,8 +158,14 @@ struct SetupView: View {
 struct RecordsView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.scenePhase) private var scenePhase
-    @Query(sort: \WorkLog.date, order: .reverse) private var logs: [WorkLog]
-    @Query private var items: [Item]
+    @Query(sort: \WorkLog.date, order: .reverse) private var allLogs: [WorkLog]
+    @Query private var allItems: [Item]
+    @Query(sort: \Place.createdAt) private var places: [Place]
+    @AppStorage(CurrentHome.key) private var currentHomeID = ""
+
+    private var home: Place? { CurrentHome.pick(places, id: currentHomeID) }
+    private var logs: [WorkLog] { allLogs.filter { $0.item?.home == home } }
+    private var items: [Item] { allItems.filter { $0.home == home } }
     @State private var exportURLs: [URL] = []
     @State private var remindersAllowed = true
 
@@ -226,6 +230,7 @@ struct RecordsView: View {
             }
             .themedList()
             .navigationTitle("Records")
+            .toolbar { ToolbarItem(placement: .principal) { HomeSwitcher() } }
             .task { remindersAllowed = await Notifications.isAllowed() }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active { Task { remindersAllowed = await Notifications.isAllowed() } }
