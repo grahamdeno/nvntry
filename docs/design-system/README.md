@@ -11,10 +11,12 @@ frosted glass for the task panel and tab bar, the house drawing as the hero. Tok
 - The home screen fits one screen with no scrolling: the house drawing takes the height that is left, room chips sit under it, and the task card (raised slate, thin gold edge) holds the one task and the link to All upkeep. It scrolls only at accessibility text sizes.
 - Status is never color alone: every state has a shape and a word (● OK, ▲ Soon or Due, ■ Overdue).
 - Actions are words, never icon-only. Every gesture (pinch, swipe) also has a button and a VoiceOver action.
-- Bottom bar: Home, Things, Records. Add is the + button. Room scan is not on the bar (setup and each space).
+- Bottom bar: Home, Things, Vehicles, Records. The home's name at the top switches homes. Add is the + button. Room scan is not on the bar.
 - Text uses Dynamic Type styles and grows without clipping; touch targets are at least 44 by 44 points.
 - Contrast meets WCAG AA in light and dark (checked; values below).
-- Reduce Motion: no zoom animation; Reduce Transparency: system materials fall back to solid.
+- Gold marks the one thing on a screen that needs you (the primary action or the due item). Links, chevrons and the app tint are platinum.
+- Motion: rooms lift and recolor with a spring (0.6 s); the task card slides; Done draws a check (about 0.5 s) with a success haptic; Later and walk answers play a selection haptic. Reduce Motion: fades only.
+- Glass: the task card, the walk offer and the Undo toast are Liquid Glass over the ground.
 - No streaks, badges or guilt mechanics.
 
 ## Tokens
@@ -56,10 +58,10 @@ space names), Body, Subheadline (details), Footnote semibold (status), Caption s
 
 | Component | States | VoiceOver |
 |---|---|---|
-| House drawing (`DollhouseView`) | zoom 1x to 3x, double-tap resets | One element: "Drawing of your home" plus each space and its status |
+| House drawing (`DollhouseView`) | room of today's task lifted with a gold edge; rooms recolor with animation | Each room is its own button: name, status |
 | Status label and pill (`StatusLabel`, `StatusPill`) | OK, Soon, Due, Overdue | "Overdue. Truck oil change, 3 days overdue" |
-| Task panel (`TaskCard`) | a task; nothing due | Done and Later are buttons; Later opens 1 week, 1 month, 3 months |
-| Space tile | OK with count; Soon, Due, Overdue | Button, name plus status |
+| Task card (`TaskCard`) | a task (Done, Later); all caught up (one fact about the home); nothing scheduled | Done and Later are buttons; Later: 1 week, 1, 3 or 6 months |
+| Room chip | OK, Soon (outline triangle), Due, Overdue; context menu Open and Rescan | Button, name plus status |
 | Lifespan bar (`LifespanBar`) | under life, past life; warranty marker | "Lifespan used: 75 percent" |
 
 ## Icon and brand

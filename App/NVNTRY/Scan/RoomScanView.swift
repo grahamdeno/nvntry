@@ -240,6 +240,7 @@ struct RoomScanView: View {
                 Text("That's the Pro models from iPhone 12 Pro on. You can still add spaces by hand with the + button.")
                     .multilineTextAlignment(.center).foregroundStyle(Theme.secondary)
                 Button("Close") { dismiss() }.buttonStyle(.borderedProminent)
+            .tint(Theme.accent)
             }
             .padding(32)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -260,11 +261,12 @@ struct RoomScanView: View {
                     Text("Review and save them").font(.headline).frame(maxWidth: .infinity, minHeight: 44)
                 }
                 .buttonStyle(.borderedProminent)
+                .tint(Theme.accent)
                 .foregroundStyle(Theme.onAccent)
                 Button("Start a new scan") { confirmStartOver = true }
                     .frame(minHeight: 44)
-                    .confirmationDialog("Throw away the saved rooms?", isPresented: $confirmStartOver, titleVisibility: .visible) {
-                        Button("Throw away and start over", role: .destructive) {
+                    .confirmationDialog("Delete the saved rooms?", isPresented: $confirmStartOver, titleVisibility: .visible) {
+                        Button("Delete and start over", role: .destructive) {
                             ScanStore.clear()
                             saved = []
                         }
@@ -298,6 +300,7 @@ struct RoomScanView: View {
                             Text("Done with this room").font(.headline).frame(maxWidth: .infinity, minHeight: 44)
                         }
                         .buttonStyle(.borderedProminent)
+                        .tint(Theme.accent)
                         .foregroundStyle(Theme.onAccent).buttonBorderShape(.capsule)
                     } else if !controller.isProcessing {
                         Button { controller.startRoom() } label: {
@@ -305,6 +308,7 @@ struct RoomScanView: View {
                                 .font(.headline).frame(maxWidth: .infinity, minHeight: 44)
                         }
                         .buttonStyle(.borderedProminent)
+                        .tint(Theme.accent)
                         .foregroundStyle(Theme.onAccent).buttonBorderShape(.capsule)
                         if !controller.captured.isEmpty {
                             Button { finish() } label: {
@@ -322,13 +326,13 @@ struct RoomScanView: View {
                 .buttonStyle(.bordered)
                 .confirmationDialog("Stop scanning?", isPresented: $confirmCancel, titleVisibility: .visible) {
                     Button("Keep the rooms for later") { controller.endSession(); dismiss() }
-                    Button("Throw away this scan", role: .destructive) {
+                    Button("Delete this scan", role: .destructive) {
                         controller.endSession()
                         ScanStore.clear()
                         dismiss()
                     }
                 } message: {
-                    Text("Rooms you finished are kept on this iPhone until you save or throw them away.")
+                    Text("Rooms you finished are kept on this iPhone until you save or delete them.")
                 }
             }
             .padding(16)
@@ -391,8 +395,8 @@ struct ScanReviewView: View {
                     .listRowBackground(Theme.labelGround)
                 }
             }
-            .confirmationDialog("Throw away this scan?", isPresented: $confirmDiscard, titleVisibility: .visible) {
-                Button("Throw away", role: .destructive) { onDiscard() }
+            .confirmationDialog("Delete this scan?", isPresented: $confirmDiscard, titleVisibility: .visible) {
+                Button("Delete", role: .destructive) { onDiscard() }
             }
             .themedList()
             .navigationTitle("Your scan")

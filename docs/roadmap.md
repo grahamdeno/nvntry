@@ -46,6 +46,7 @@ Newest first. Refined decisions only, never Graham's own words. Discovery decisi
 
 | Date | Decision | Why |
 |---|---|---|
+| 11 Dec 2026 | Craft build from the fresh Fable design critique (claude/nvntry-design-critique-2026-12-11.md): all quick wins plus items 2, 4, 6, 7 and 8. Items 1, 3, 5, 9 next build; item 10 (widgets) after | Graham: "Go on that next build" |
 | 11 Dec 2026 | E10 Homes and vehicles approved: vehicles on their own tab, belonging to a home; more than one home with a switcher; vehicles move between homes | A car isn't a room; a second home needs its own vehicles |
 | 11 Dec 2026 | Vehicles are free; a second home and partner sharing are in the one-time unlock | Most owners have a car; extra homes are the power use |
 | 11 Dec 2026 | The old "Vehicle" thing in the Garage moves to Owned before; vehicles start fresh | Graham chose to start fresh |
@@ -255,6 +256,18 @@ As a seller, I want to hand the whole home's record to the buyer so that they ge
 **Data change:** additive only (new fields with defaults: home id, vehicle link and odometer on things, miles on upkeep). Lightweight migration, nothing removed. Reviewed by Opus; approved by Graham with the epic.
 
 **Steps:** build (Opus, NVNTRY Product, at Graham's request); review (Fable).
+
+### E11. Epic: Craft pass (approved 11 December 2026)
+**Goal:** Make the daily loop feel finished: Done is a moment, the house and the task are one object, and every open shows something true.
+
+- Done: the task's room lifts with a gold edge; a check draws, a success haptic plays, the next task slides in.
+- All caught up shows one rotating fact from the home's own data.
+- The house walk asks one question per thing (or each task separately), with the room shown, and is offered by a card, not opened by surprise; reminders are asked for after the walk.
+- Swipe Done and Later on upkeep rows, context menus on rows and room chips, "Add cost" in the Undo toast (now at the bottom, on glass).
+- Gold only for the one thing that needs you; links, chevrons and app tint in platinum; Liquid Glass task card.
+- Quick wins: haptics, Soon as an outline triangle and faint gold floor, empty states, copy changes, spoken name "Inventory", Later adds 6 months, tab symbols.
+
+**Out of scope here:** things drawn in the house, zoom into rooms, first-run rebuild, thing page redesign (next build); widgets and App Intents (after).
 
 ## Small follow-ups
 

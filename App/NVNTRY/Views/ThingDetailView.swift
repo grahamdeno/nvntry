@@ -61,8 +61,11 @@ struct ThingDetailView: View {
 
             Section("Details") {
                 if item.parent == nil, !item.isVehicle, let home = item.home {
-                    Picker("Space", selection: $item.space) {
-                        ForEach(home.sortedSpaces) { Text($0.name).tag(Optional($0)) }
+                    Picker("Space", selection: Binding(
+                        get: { item.space?.persistentModelID },
+                        set: { id in item.space = home.sortedSpaces.first { $0.persistentModelID == id } }
+                    )) {
+                        ForEach(home.sortedSpaces) { Text($0.name).tag(Optional($0.persistentModelID)) }
                     }
                 }
                 if LabelScanner.isAvailable {

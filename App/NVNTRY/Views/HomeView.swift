@@ -77,11 +77,6 @@ struct HomeView: View {
             }
             .onAppear {
                 hasModel = ScanMapping.hasModel
-                // A home set up before the walk existed gets offered it once, so it has real work in it.
-                if needsHouseWalk || (!houseWalkOffered && !queue.isEmpty) {
-                    houseWalkOffered = true
-                    showWalk = true
-                }
             }
         }
     }
@@ -90,7 +85,7 @@ struct HomeView: View {
     private func content(fill: Bool) -> some View {
         VStack(spacing: 10) {
             if let home {
-                DollhouseView(spaces: home.sortedSpaces) { path.append($0) }
+                DollhouseView(spaces: home.sortedSpaces, highlight: highlightedRoom) { path.append($0) }
                     .frame(minHeight: 150, maxHeight: fill ? .infinity : 280)
                     .overlay(alignment: .bottomTrailing) {
                         if !hasModel { scanButton.padding(8) }
@@ -99,11 +94,30 @@ struct HomeView: View {
             } else {
                 Spacer()
             }
-            TaskCard(upkeep: queue.first, next: queue.dropFirst().first, total: queue.count)
+            if walkOffer {
+                WalkOfferCard {
+                    houseWalkOffered = true
+                    showWalk = true
+                } onLater: {
+                    houseWalkOffered = true
+                    needsHouseWalk = false
+                }
+                .padding(.horizontal, 10)
+            }
+            TaskCard(upkeep: queue.first, next: queue.dropFirst().first, total: queue.count, home: home)
                 .padding(.horizontal, 10)
         }
         .padding(.top, 4)
         .padding(.bottom, 8)
+    }
+
+    /// The walk is offered with a card, never opened by surprise.
+    private var walkOffer: Bool { (needsHouseWalk || !houseWalkOffered) && !queue.isEmpty }
+
+    /// The room holding today's task, lifted on the drawing when the task is due or close.
+    private var highlightedRoom: Space? {
+        guard let first = queue.first, first.state() >= .soon else { return nil }
+        return first.item?.homeSpace
     }
 
     private func afterScan() {
@@ -149,6 +163,10 @@ struct HomeView: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("\(space.name), \(state.word)")
+                    .contextMenu {
+                        Button { path.append(space) } label: { Label("Open \(space.name)", systemImage: "arrow.right.circle") }
+                        Button { showScan = true } label: { Label("Rescan", systemImage: "camera.viewfinder") }
+                    }
                 }
             }
             .padding(.horizontal, 16)
@@ -161,47 +179,71 @@ enum Route: Hashable {
     case allUpkeep
 }
 
-/// Today's one task, on raised slate with a thin gold edge so it reads as the most important thing.
-/// Done appears only when something is actually due or close. "All upkeep" lives here too.
+/// Offers the house walk once, as a card on Home, instead of opening it by surprise.
+struct WalkOfferCard: View {
+    let onStart: () -> Void
+    let onLater: () -> Void
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: "figure.walk").font(.title2).foregroundStyle(Theme.accent)
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Walk your home").font(.headline)
+                Text("A few quick questions, one per thing, put what actually needs doing on your list.")
+                    .font(.subheadline).foregroundStyle(Theme.secondary)
+                HStack(spacing: 10) {
+                    Button(action: onStart) {
+                        Text("Start").font(.headline).frame(minWidth: 90, minHeight: 44)
+                    }
+                    .buttonStyle(.borderedProminent)
+                   .tint(Theme.accent)
+                    .foregroundStyle(Theme.onAccent)
+                    .buttonBorderShape(.capsule)
+                    Button("Not now", action: onLater).frame(minHeight: 44)
+                }
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassEffect(.regular, in: .rect(cornerRadius: 24))
+    }
+}
+
+/// Today's one task, on glass over the house. Done is a moment: a check draws, a haptic plays, the
+/// room settles, and the next task slides in. When nothing is due, it shows one true thing about the home.
 struct TaskCard: View {
     @Environment(\.modelContext) private var context
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let upkeep: Upkeep?
     let next: Upkeep?
     var total: Int = 0
+    var home: Place? = nil
+    @State private var finishing = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            if let upkeep, upkeep.state() >= .soon {
-                let state = upkeep.state()
-                StatusPill(state: state, text: pillText(upkeep))
-                Text(upkeep.title)
-                    .font(.title2.bold())
-                    .foregroundStyle(Theme.text)
-                if let name = upkeep.item?.name {
-                    Text(upkeep.detail.isEmpty ? name : "\(name) · \(upkeep.detail)")
+            Group {
+                if let upkeep, upkeep.state() >= .soon {
+                    dueContent(upkeep)
+                } else if let upkeep {
+                    StatusPill(state: .ok, text: "All caught up")
+                    Text("Your home is in good shape")
+                        .font(.title3.bold())
+                    Text(Almanac.line(for: home, next: upkeep))
                         .font(.subheadline)
                         .foregroundStyle(Theme.secondary)
-                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    Text("Nothing scheduled yet")
+                        .font(.title3.bold())
+                    Text("Scan your home or add things, and NVNTRY will tell you what each one needs.")
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.secondary)
                 }
-                ViewThatFits {
-                    HStack(spacing: 10) { doneButton(upkeep); laterMenu(upkeep) }
-                    VStack(spacing: 8) { doneButton(upkeep); laterMenu(upkeep) }
-                }
-                .padding(.top, 2)
-            } else if let upkeep {
-                StatusPill(state: .ok, text: "All caught up")
-                Text("Nothing needs doing right now")
-                    .font(.title3.bold())
-                Text("Next: \(upkeep.title) · \(Schedule.dueText(nextDue: upkeep.nextDue))")
-                    .font(.subheadline)
-                    .foregroundStyle(Theme.secondary)
-            } else {
-                Text("Nothing scheduled yet")
-                    .font(.title3.bold())
-                Text("Scan your home or add things, and NVNTRY will tell you what each one needs.")
-                    .font(.subheadline)
-                    .foregroundStyle(Theme.secondary)
             }
+            .id(upkeep?.persistentModelID)
+            .transition(reduceMotion ? .opacity : .asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity),
+                                                               removal: .move(edge: .leading).combined(with: .opacity)))
             if total > 0 {
                 Divider().overlay(Theme.secondary.opacity(0.3))
                 NavigationLink(value: Route.allUpkeep) {
@@ -213,12 +255,12 @@ struct TaskCard: View {
                                 .lineLimit(1)
                         }
                         Spacer(minLength: 8)
-                        Text("All upkeep (\(total))")
+                        Text("All upkeep · \(total)")
                             .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(Theme.accent)
+                            .foregroundStyle(Theme.platinum)
                         Image(systemName: "chevron.right")
                             .font(.footnote.weight(.semibold))
-                            .foregroundStyle(Theme.accent)
+                            .foregroundStyle(Theme.platinum)
                     }
                     .frame(minHeight: 44)
                     .contentShape(Rectangle())
@@ -230,20 +272,61 @@ struct TaskCard: View {
         .padding(.top, 16)
         .padding(.bottom, 6)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.labelGround, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .glassEffect(.regular, in: .rect(cornerRadius: 28))
         .overlay(
             RoundedRectangle(cornerRadius: 28, style: .continuous)
-                .strokeBorder(Theme.accent.opacity(0.45), lineWidth: 1)
+                .strokeBorder(Theme.accent.opacity(upkeep.map { $0.state() >= .soon } == true ? 0.5 : 0), lineWidth: 1)
         )
+        .overlay {
+            if finishing {
+                Image(systemName: "checkmark.circle.fill")
+                    .font(.system(size: 64, weight: .semibold))
+                    .foregroundStyle(Theme.accent)
+                    .symbolEffect(.bounce, value: finishing)
+                    .transition(.scale.combined(with: .opacity))
+                    .accessibilityHidden(true)
+            }
+        }
+        .animation(reduceMotion ? nil : .spring(duration: 0.45, bounce: 0.25), value: upkeep?.persistentModelID)
+        .animation(reduceMotion ? nil : .spring(duration: 0.3), value: finishing)
+    }
+
+    @ViewBuilder
+    private func dueContent(_ upkeep: Upkeep) -> some View {
+        let state = upkeep.state()
+        StatusPill(state: state, text: pillText(upkeep))
+        Text(upkeep.title)
+            .font(.title2.bold())
+            .foregroundStyle(Theme.text)
+        if let name = upkeep.item?.name {
+            Text(upkeep.detail.isEmpty ? name : "\(name) · \(upkeep.detail)")
+                .font(.subheadline)
+                .foregroundStyle(Theme.secondary)
+                .lineLimit(2)
+        }
+        ViewThatFits {
+            HStack(spacing: 10) { doneButton(upkeep); laterMenu(upkeep) }
+            VStack(spacing: 8) { doneButton(upkeep); laterMenu(upkeep) }
+        }
+        .padding(.top, 2)
     }
 
     private func doneButton(_ upkeep: Upkeep) -> some View {
-        Button { Actions.markDone(upkeep, in: context) } label: {
+        Button {
+            finishing = true
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(reduceMotion ? 150 : 550))
+                Actions.markDone(upkeep, in: context)
+                finishing = false
+            }
+        } label: {
             Text("Done").font(.headline).frame(maxWidth: .infinity, minHeight: 44)
         }
         .buttonStyle(.borderedProminent)
+       .tint(Theme.accent)
         .foregroundStyle(Theme.onAccent)
         .buttonBorderShape(.capsule)
+        .disabled(finishing)
     }
 
     private func laterMenu(_ upkeep: Upkeep) -> some View {
@@ -251,16 +334,51 @@ struct TaskCard: View {
             Button("In 1 week") { Actions.postpone(upkeep, days: 7, in: context) }
             Button("In 1 month") { Actions.postpone(upkeep, days: 30, in: context) }
             Button("In 3 months") { Actions.postpone(upkeep, days: 91, in: context) }
+            Button("In 6 months") { Actions.postpone(upkeep, days: 182, in: context) }
         } label: {
             Text("Later").font(.headline).frame(maxWidth: .infinity, minHeight: 44)
         }
         .buttonStyle(.bordered)
+        .tint(Theme.platinum)
         .buttonBorderShape(.capsule)
     }
 
     private func pillText(_ upkeep: Upkeep) -> String {
         let due = Schedule.dueText(nextDue: upkeep.nextDue)
-        if let space = upkeep.item?.homeSpace?.name { return "\(due) · \(space)" }
+        if let space = upkeep.item?.homeSpace?.name ?? upkeep.item?.vehicleRoot?.name { return "\(due) · \(space)" }
         return due
+    }
+}
+
+/// One true, useful fact about the home for the "all caught up" card. Changes by the day.
+enum Almanac {
+    @MainActor
+    static func line(for home: Place?, next: Upkeep, now: Date = Date()) -> String {
+        var facts: [String] = ["Next: \(next.title) · \(Schedule.dueText(nextDue: next.nextDue, now: now))"]
+        guard let home else { return facts[0] }
+        let things = home.sortedSpaces.flatMap { $0.activeItems } + home.activeVehicles
+        // The thing closest to the end of its expected life.
+        let aging = things.compactMap { item -> (Item, Double, Double)? in
+            guard let age = Cost.ageYears(since: item.purchaseDate, now: now), item.expectedLifeYears > 0 else { return nil }
+            return (item, age, item.expectedLifeYears)
+        }.max { $0.1 / $0.2 < $1.1 / $1.2 }
+        if let aging {
+            facts.append("\(aging.0.name): \(Int(aging.1.rounded())) of \(Int(aging.2)) years")
+        }
+        // A warranty ending in the next 90 days.
+        if let ending = things.compactMap({ item -> (Item, Date)? in
+            guard let end = item.warrantyEnd, end > now, end.timeIntervalSince(now) < 90 * 86_400 else { return nil }
+            return (item, end)
+        }).min(by: { $0.1 < $1.1 }) {
+            facts.append("\(ending.0.name) warranty ends \(ending.1.formatted(.dateTime.month(.wide).day()))")
+        }
+        let year = Calendar.current.component(.year, from: now)
+        let spent = things.flatMap { $0.sortedLogs }
+            .filter { Calendar.current.component(.year, from: $0.date) == year }
+            .reduce(0) { $0 + $1.cost }
+        if spent > 0 { facts.append("Upkeep this year: \(Money.text(spent))") }
+        facts.append("\(things.count) things looked after in \(home.sortedSpaces.count) spaces")
+        let day = Calendar.current.ordinality(of: .day, in: .year, for: now) ?? 0
+        return facts[day % facts.count]
     }
 }

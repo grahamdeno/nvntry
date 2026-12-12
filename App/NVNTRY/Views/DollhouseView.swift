@@ -1,41 +1,69 @@
 import SwiftUI
 
 /// The house as the home screen: spaces drawn as a 3D floor plan, colored and labeled by status.
-/// Tap a room to open it. VoiceOver gets one "Open" action per room.
+/// Each room is its own shape, so fills animate when status changes and VoiceOver reads each room.
+/// The room that holds today's task lifts slightly with a gold edge, tying it to the task card.
 struct DollhouseView: View {
     let spaces: [Space]
+    var highlight: Space? = nil
+    var showsLabels = true
     var onSelect: (Space) -> Void = { _ in }
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var planned: [Space] { spaces.filter { $0.isOnPlan } }
 
     var body: some View {
         GeometryReader { geo in
             let layout = DollhouseLayout(rooms: planned, size: geo.size)
-            Canvas { context, _ in
-                layout.draw(in: context)
+            ZStack(alignment: .topLeading) {
+                ForEach(layout.rooms, id: \.space.persistentModelID) { room in
+                    room.side.fill(Theme.floorSide)
+                }
+                ForEach(layout.rooms, id: \.space.persistentModelID) { room in
+                    let lifted = room.space == highlight
+                    ZStack {
+                        room.top.fill(room.state.floorColor)
+                        room.top.stroke(lifted ? Theme.accent : Theme.wall,
+                                        style: StrokeStyle(lineWidth: lifted ? 3 : 2, lineJoin: .round))
+                    }
+                    .offset(y: lifted ? -6 : 0)
+                    .contentShape(room.top)
+                    .onTapGesture { onSelect(room.space) }
+                    .accessibilityElement()
+                    .accessibilityLabel(room.space.name)
+                    .accessibilityValue(room.state.word)
+                    .accessibilityHint("Opens this room")
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityAction { onSelect(room.space) }
+                }
+                if showsLabels {
+                    ForEach(layout.rooms, id: \.space.persistentModelID) { room in
+                        let lifted = room.space == highlight
+                        HStack(spacing: 4) {
+                            Image(systemName: room.state.symbol).imageScale(.small)
+                            Text(room.space.name)
+                        }
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(room.state == .ok ? Theme.text : room.state.textColor)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 3)
+                        .background(Theme.labelGround.opacity(0.92), in: Capsule())
+                        .fixedSize()
+                        .position(x: room.center.x, y: room.center.y - (lifted ? 6 : 0))
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                    }
+                }
             }
-            .contentShape(Rectangle())
-            .onTapGesture { point in
-                if let room = layout.room(at: point) { onSelect(room) }
-            }
+            .animation(reduceMotion ? nil : .spring(duration: 0.6, bounce: 0.2), value: highlight?.persistentModelID)
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.6), value: layout.stateKey)
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(accessibilitySummary)
-        .accessibilityHint("Tap a room to open it.")
-        .accessibilityActions {
-            ForEach(planned) { room in
-                Button("Open \(room.name)") { onSelect(room) }
-            }
-        }
-    }
-
-    private var accessibilitySummary: String {
-        let parts = planned.map { "\($0.name), \($0.worstState().word)" }
-        return "Drawing of your home. " + parts.joined(separator: ". ")
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Drawing of your home")
     }
 }
 
-/// Where each room lands in the view, worked out once and used for both drawing and tapping.
+/// Where each room lands in the view, worked out once and used for drawing, tapping and labels.
 struct DollhouseLayout {
     struct Room {
         let space: Space
@@ -47,6 +75,9 @@ struct DollhouseLayout {
 
     let rooms: [Room]
     let size: CGSize
+
+    /// Changes whenever any room's status changes, so the fills animate.
+    var stateKey: String { rooms.map { "\($0.state.rawValue)" }.joined() }
 
     init(rooms spaces: [Space], size: CGSize) {
         self.size = size
@@ -80,31 +111,6 @@ struct DollhouseLayout {
                  top: polygon(corners(space, shift: 0)),
                  side: polygon(corners(space, shift: depth)),
                  center: map(iso(space.planX + space.planW / 2, space.planY + space.planH / 2)))
-        }
-    }
-
-    func room(at point: CGPoint) -> Space? {
-        rooms.last { $0.top.contains(point) }?.space
-    }
-
-    func draw(in context: GraphicsContext) {
-        for room in rooms {
-            context.fill(room.side, with: .color(Theme.floorSide))
-        }
-        for room in rooms {
-            context.fill(room.top, with: .color(room.state.floorColor))
-            context.stroke(room.top, with: .color(Theme.wall), style: StrokeStyle(lineWidth: 2, lineJoin: .round))
-        }
-        for room in rooms {
-            let label = Text("\(Image(systemName: room.state.symbol)) \(room.space.name)")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(room.state == .ok ? Theme.text : room.state.textColor)
-            let resolved = context.resolve(label)
-            let textSize = resolved.measure(in: size)
-            let box = CGRect(x: room.center.x - textSize.width / 2 - 6, y: room.center.y - textSize.height / 2 - 3,
-                             width: textSize.width + 12, height: textSize.height + 6)
-            context.fill(Path(roundedRect: box, cornerRadius: box.height / 2), with: .color(Theme.labelGround.opacity(0.9)))
-            context.draw(resolved, at: room.center)
         }
     }
 }

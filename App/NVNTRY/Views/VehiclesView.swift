@@ -120,6 +120,7 @@ struct VehiclesView: View {
                                 Text("Add a vehicle").font(.headline).frame(maxWidth: .infinity, minHeight: 44)
                             }
                             .buttonStyle(.borderedProminent)
+                            .tint(Theme.accent)
                             .foregroundStyle(Theme.onAccent)
                         }
                         .padding(.vertical, 6)

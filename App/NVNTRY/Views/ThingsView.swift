@@ -34,6 +34,12 @@ struct ThingsView: View {
                     .listRowBackground(Theme.labelGround)
                 }
             }
+            .overlay {
+                if (home?.sortedSpaces.flatMap { $0.activeItems } ?? []).isEmpty && archived.isEmpty {
+                    ContentUnavailableView("No things yet", systemImage: "shippingbox",
+                                           description: Text("Scan your home or tap + to add what you own."))
+                }
+            }
             .searchable(text: $search, prompt: "Search things")
             .themedList()
             .navigationTitle("Things")
@@ -72,7 +78,7 @@ struct ItemRow: View {
                 } else if let next = item.nextUpkeep {
                     StatusLabel(state: next.state(), text: "\(next.title) · \(Schedule.dueText(nextDue: next.nextDue))")
                 } else {
-                    Text("No upkeep set").font(.footnote).foregroundStyle(Theme.secondary)
+                    Text("No upkeep yet").font(.footnote).foregroundStyle(Theme.secondary)
                 }
             }
             .padding(.vertical, 2)
@@ -90,7 +96,7 @@ struct SpaceView: View {
         List {
             let tasks = space.activeUpkeeps.sorted { $0.nextDue < $1.nextDue }
             if let first = tasks.first, first.state() >= .soon {
-                Section("Here now") {
+                Section("Due in this room") {
                     ForEach(tasks.filter { $0.state() >= .soon }) { upkeep in
                         UpkeepRow(upkeep: upkeep) { editing = upkeep }
                     }

@@ -32,7 +32,7 @@ struct AddSheet: View {
                 if kind == .thing {
                     Section {
                         TextField("Name", text: $name)
-                        Picker("Kind of thing", selection: $category) {
+                        Picker("Type", selection: $category) {
                             Text("Other").tag("")
                             ForEach(Defaults.catalog) { Text($0.name).tag($0.name) }
                         }
@@ -61,7 +61,7 @@ struct AddSheet: View {
                     Section {
                         TextField("Space name, like Attic", text: $name)
                     } footer: {
-                        Text("New spaces appear on the house drawing. A room scan will place them exactly in a later build.")
+                        Text("New spaces appear on the house drawing. Scan your home to place them exactly.")
                     }
                     .listRowBackground(Theme.labelGround)
                 }
@@ -189,5 +189,42 @@ struct LogWorkSheet: View {
             Actions.logWork(on: item, title: title.trimmingCharacters(in: .whitespaces), date: date, cost: cost, note: note, in: context)
         }
         dismiss()
+    }
+}
+
+/// Right after Done: add what it cost and a note, without hunting for the history.
+struct AddCostSheet: View {
+    @Environment(\.modelContext) private var context
+    @Environment(\.dismiss) private var dismiss
+    @Bindable var log: WorkLog
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    LabeledContent("Cost") {
+                        TextField("Cost", value: $log.cost, format: .currency(code: Money.code))
+                            .keyboardType(.decimalPad)
+                            .multilineTextAlignment(.trailing)
+                    }
+                    TextField("Note, like the part number", text: $log.note, axis: .vertical)
+                } header: {
+                    Text(log.title)
+                }
+                .listRowBackground(Theme.labelGround)
+            }
+            .themedList()
+            .navigationTitle("Add cost")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") {
+                        Actions.save(context)
+                        dismiss()
+                    }
+                }
+            }
+        }
+        .presentationDetents([.medium])
     }
 }

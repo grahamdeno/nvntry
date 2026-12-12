@@ -66,6 +66,20 @@ struct UpkeepRow: View {
                 .buttonStyle(.bordered)
                 .controlSize(.large)
         }
+        .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+            Button { Actions.markDone(upkeep, in: context) } label: { Label("Done", systemImage: "checkmark") }
+                .tint(Theme.accent)
+        }
+        .swipeActions(edge: .leading, allowsFullSwipe: true) {
+            Button { Actions.postpone(upkeep, days: 30, in: context) } label: { Label("Later", systemImage: "clock") }
+                .tint(Theme.platinum)
+        }
+        .contextMenu {
+            Button { Actions.markDone(upkeep, in: context) } label: { Label("Done", systemImage: "checkmark") }
+            Button { Actions.postpone(upkeep, days: 7, in: context) } label: { Label("Later: 1 week", systemImage: "clock") }
+            Button { Actions.postpone(upkeep, days: 30, in: context) } label: { Label("Later: 1 month", systemImage: "clock") }
+            Button(action: onEdit) { Label("Edit", systemImage: "pencil") }
+        }
     }
 }
 
@@ -138,75 +152,117 @@ struct EditUpkeepSheet: View {
     }
 }
 
-/// The first house walk: one quick question per upkeep, so day one has real work in it.
-/// "I don't know" puts it on today's list to check.
+/// The house walk: one quick question per thing, so day one has real work in it. The answer applies
+/// to all of that thing's upkeep, or each can be set separately. "I don't know" puts it on today's list.
 struct HouseWalkView: View {
     /// After a scan, only things added in the last few minutes are asked about.
     var onlyRecent = false
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     @AppStorage("needsHouseWalk") private var needsHouseWalk = false
-    @Query private var upkeeps: [Upkeep]
+    @AppStorage("houseWalkOffered") private var houseWalkOffered = false
+    @Query private var items: [Item]
     @Query(sort: \Place.createdAt) private var places: [Place]
     @AppStorage(CurrentHome.key) private var currentHomeID = ""
     @State private var order: [PersistentIdentifier] = []
     @State private var index = 0
+    @State private var separately = false
     @State private var scanningItem: Item?
 
-    private var current: Upkeep? {
+    private var current: Item? {
         guard index < order.count else { return nil }
-        return upkeeps.first { $0.persistentModelID == order[index] }
+        return items.first { $0.persistentModelID == order[index] }
     }
+
+    private var home: Place? { CurrentHome.pick(places, id: currentHomeID) }
 
     var body: some View {
         NavigationStack {
-            VStack(alignment: .leading, spacing: 18) {
-                if let upkeep = current {
+            VStack(alignment: .leading, spacing: 14) {
+                if let item = current {
                     ProgressView(value: Double(index), total: Double(max(order.count, 1)))
+                        .tint(Theme.accent)
                         .accessibilityLabel("\(index + 1) of \(order.count)")
-                    Text("\(index + 1) of \(order.count)")
-                        .font(.footnote.weight(.semibold)).foregroundStyle(Theme.secondary)
-                    if let item = upkeep.item {
-                        Text([item.homeSpace?.name, item.name].compactMap { $0 }.joined(separator: " · "))
-                            .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.secondary)
+                    if let home {
+                        DollhouseView(spaces: home.sortedSpaces, highlight: item.homeSpace, showsLabels: false)
+                            .frame(height: 120)
+                            .accessibilityHidden(true)
                     }
-                    Text(upkeep.title).font(.title.bold())
-                    Text("Usually every \(upkeep.intervalMonths) month\(upkeep.intervalMonths == 1 ? "" : "s"). When was it last done?")
-                        .font(.body).foregroundStyle(Theme.secondary)
-                    VStack(spacing: 10) {
-                        ForEach(LastDoneAnswer.allCases, id: \.self) { answer in
-                            Button {
-                                Actions.answer(upkeep, answer, in: context)
-                                advance()
-                            } label: {
-                                Text(answer.label).font(.headline).frame(maxWidth: .infinity, minHeight: 50)
+                    Text([item.homeSpace?.name ?? item.vehicleRoot?.name, "\(index + 1) of \(order.count)"]
+                        .compactMap { $0 }.joined(separator: " · "))
+                        .font(.footnote.weight(.semibold)).foregroundStyle(Theme.secondary)
+                    Text(item.name).font(.title.bold())
+                    let upkeeps = item.sortedUpkeeps
+                    if separately {
+                        ForEach(upkeeps) { upkeep in
+                            HStack {
+                                Text(upkeep.title).font(.body)
+                                Spacer()
+                                Menu {
+                                    ForEach(LastDoneAnswer.allCases, id: \.self) { answer in
+                                        Button(answer.label) { Actions.answer(upkeep, answer, in: context) }
+                                    }
+                                } label: {
+                                    Text("Last done…").frame(minHeight: 44)
+                                }
                             }
-                            .buttonStyle(.bordered)
-                            .buttonBorderShape(.roundedRectangle(radius: 14))
+                        }
+                        Button {
+                            next()
+                        } label: {
+                            Text("Next").font(.headline).frame(maxWidth: .infinity, minHeight: 50)
+                        }
+                        .buttonStyle(.borderedProminent)
+                       .tint(Theme.accent)
+                        .foregroundStyle(Theme.onAccent)
+                    } else {
+                        Text(upkeeps.count == 1
+                             ? "When was \(upkeeps[0].title.lowercased()) last done?"
+                             : "When was it last looked after? (\(upkeeps.map { $0.title.lowercased() }.joined(separator: ", ")))")
+                            .font(.body).foregroundStyle(Theme.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        VStack(spacing: 10) {
+                            ForEach(LastDoneAnswer.allCases, id: \.self) { answer in
+                                Button {
+                                    for upkeep in upkeeps { Actions.answer(upkeep, answer, in: context) }
+                                    next()
+                                } label: {
+                                    Text(answer.label).font(.headline).frame(maxWidth: .infinity, minHeight: 48)
+                                }
+                                .buttonStyle(.bordered)
+                                .tint(Theme.platinum)
+                                .buttonBorderShape(.roundedRectangle(radius: 14))
+                            }
+                        }
+                        if upkeeps.count > 1 {
+                            Button("Answer each task separately") { separately = true }
+                                .frame(minHeight: 44)
+                                .foregroundStyle(Theme.platinum)
                         }
                     }
-                    if let item = upkeep.item, item.modelNumber.isEmpty, LabelScanner.isAvailable {
+                    if item.modelNumber.isEmpty, !item.isVehicle, LabelScanner.isAvailable {
                         Button {
                             scanningItem = item
                         } label: {
                             Label("Scan its label for model and serial", systemImage: "text.viewfinder")
                                 .frame(maxWidth: .infinity, minHeight: 44)
                         }
+                        .foregroundStyle(Theme.platinum)
                     }
-                    Spacer()
+                    Spacer(minLength: 0)
                 } else {
                     Spacer()
                     Image(systemName: "checkmark.circle.fill").font(.system(size: 56)).foregroundStyle(Theme.accent)
-                    Text("Walk done").font(.largeTitle.bold())
-                    Text("Your home screen now shows what needs doing first. Anything you didn't know is on the list to check.")
+                    Text("That's the whole house").font(.largeTitle.bold())
+                    Text("Home now shows what needs doing first. Anything you didn't know is on the list to check.")
                         .foregroundStyle(Theme.secondary)
                     Button {
-                        needsHouseWalk = false
-                        dismiss()
+                        finish()
                     } label: {
-                        Text("See my list").font(.headline).frame(maxWidth: .infinity, minHeight: 50)
+                        Text("Show my home").font(.headline).frame(maxWidth: .infinity, minHeight: 50)
                     }
                     .buttonStyle(.borderedProminent)
+                   .tint(Theme.accent)
                     .foregroundStyle(Theme.onAccent)
                     Spacer()
                 }
@@ -217,14 +273,11 @@ struct HouseWalkView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Finish later") {
-                        needsHouseWalk = false
-                        dismiss()
-                    }
+                    Button("Finish later") { finish() }
                 }
                 if current != nil {
                     ToolbarItem(placement: .confirmationAction) {
-                        Button("Skip") { advance() }
+                        Button("Skip") { next() }
                     }
                 }
             }
@@ -232,12 +285,13 @@ struct HouseWalkView: View {
             .onAppear {
                 if order.isEmpty {
                     let cutoff = Date().addingTimeInterval(-900)
-                    let home = CurrentHome.pick(places, id: currentHomeID)
-                    order = upkeeps
-                        .filter { $0.isActive && $0.item?.home == home && (!onlyRecent || ($0.item?.createdAt ?? .distantPast) > cutoff) }
+                    order = items
+                        .filter { item in
+                            item.isActive && item.home == home && !(item.upkeeps ?? []).isEmpty
+                                && (!onlyRecent || item.createdAt > cutoff)
+                        }
                         .sorted {
-                            ($0.item?.homeSpace?.sortIndex ?? 0, $0.item?.name ?? "", $0.title) <
-                                ($1.item?.homeSpace?.sortIndex ?? 0, $1.item?.name ?? "", $1.title)
+                            ($0.homeSpace?.sortIndex ?? 999, $0.name) < ($1.homeSpace?.sortIndex ?? 999, $1.name)
                         }
                         .map { $0.persistentModelID }
                 }
@@ -245,8 +299,20 @@ struct HouseWalkView: View {
         }
     }
 
-    private func advance() {
+    private func next() {
+        separately = false
         index += 1
-        if index >= order.count { needsHouseWalk = false }
+        if index >= order.count {
+            needsHouseWalk = false
+            houseWalkOffered = true
+        }
+    }
+
+    private func finish() {
+        // Ask for reminders after the walk, when there is a list worth being reminded about.
+        Notifications.requestPermission()
+        needsHouseWalk = false
+        houseWalkOffered = true
+        dismiss()
     }
 }

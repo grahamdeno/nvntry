@@ -34,7 +34,7 @@ struct NVNTRYApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
-                .tint(Theme.accent)
+                .tint(Theme.platinum)
         }
         .modelContainer(container)
     }

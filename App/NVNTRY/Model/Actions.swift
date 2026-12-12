@@ -8,6 +8,11 @@ final class AppStatus: ObservableObject {
     static let shared = AppStatus()
     @Published var errorMessage: String?
     @Published var undo: UndoOffer?
+    /// Bumped to play a success or selection haptic from anywhere.
+    @Published var successPulse = 0
+    @Published var selectionPulse = 0
+    /// The work just logged by Done, so the Undo toast can offer "Add cost".
+    @Published var lastLog: WorkLog?
 
     struct UndoOffer: Identifiable {
         let id = UUID()
@@ -40,7 +45,9 @@ enum Actions {
         if let vehicle = upkeep.item?.vehicleRoot, vehicle.odometer > 0 { upkeep.lastDoneMiles = vehicle.odometer }
         upkeep.postponedUntil = nil
         save(context)
-        AppStatus.shared.offerUndo("Marked done: \(upkeep.title)") {
+        AppStatus.shared.successPulse += 1
+        AppStatus.shared.lastLog = log
+        AppStatus.shared.offerUndo("\(upkeep.title) done") {
             upkeep.lastDone = previousLastDone
             upkeep.lastDoneMiles = previousMiles
             upkeep.postponedUntil = previousPostponed
@@ -54,7 +61,9 @@ enum Actions {
         let base = max(Date(), upkeep.nextDue)
         upkeep.postponedUntil = Calendar.current.date(byAdding: .day, value: days, to: base)
         save(context)
-        AppStatus.shared.offerUndo("Moved later: \(upkeep.title)") {
+        AppStatus.shared.selectionPulse += 1
+        AppStatus.shared.lastLog = nil
+        AppStatus.shared.offerUndo("\(upkeep.title) moved later") {
             upkeep.postponedUntil = previous
             save(context)
         }
@@ -65,6 +74,7 @@ enum Actions {
         upkeep.lastDone = answer.lastDone(intervalMonths: upkeep.intervalMonths)
         upkeep.postponedUntil = nil
         save(context)
+        AppStatus.shared.selectionPulse += 1
     }
 
     static func logWork(on item: Item, title: String, date: Date, cost: Double, note: String, in context: ModelContext) {
@@ -271,7 +281,7 @@ enum Actions {
         do {
             try context.save()
         } catch {
-            AppStatus.shared.errorMessage = "NVNTRY couldn't save that change. \(error.localizedDescription)"
+            AppStatus.shared.errorMessage = "NVNTRY couldn't save that change. Try it again. If it keeps happening, close and reopen the app. (\(error.localizedDescription))"
         }
         Notifications.reschedule(context: context)
     }

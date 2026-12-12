@@ -25,6 +25,8 @@ enum Theme {
     static let text = Color.dynamic(light: 0x17191F, dark: 0xECEDEF)
     static let secondary = Color.dynamic(light: 0x4E5360, dark: 0xA3A7B0)
     static let accent = Color.dynamic(light: 0x8A5F14, dark: 0xDAAA62)
+    /// Links, chevrons and app tint. Gold is kept for the one thing on each screen that needs you.
+    static let platinum = Color.dynamic(light: 0x4E5360, dark: 0xC9CCD3)
     /// Text on a gold button: white in light mode, slate in dark mode (gold is too light for white text).
     static let onAccent = Color.dynamic(light: 0xFFFFFF, dark: 0x171A23)
     static let highlight = Color.dynamic(light: 0xF6E3BF, dark: 0xF9C059)
@@ -43,7 +45,8 @@ extension DueState {
     var symbol: String {
         switch self {
         case .ok: return "circle.fill"
-        case .soon, .due: return "triangle.fill"
+        case .soon: return "triangle"
+        case .due: return "triangle.fill"
         case .overdue: return "square.fill"
         }
     }
@@ -67,7 +70,8 @@ extension DueState {
 
     var floorColor: Color {
         switch self {
-        case .ok, .soon: return Theme.floor
+        case .ok: return Theme.floor
+        case .soon: return Theme.dueFill.opacity(0.45)
         case .due: return Theme.dueFill
         case .overdue: return Theme.overdueFill
         }

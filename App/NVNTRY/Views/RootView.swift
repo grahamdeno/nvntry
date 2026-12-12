@@ -7,6 +7,7 @@ struct RootView: View {
     @Query private var places: [Place]
     @ObservedObject private var status = AppStatus.shared
     @State private var waitedForCloud = FileManager.default.ubiquityIdentityToken == nil
+    @State private var costLog: WorkLog?
 
     var body: some View {
         Group {
@@ -17,15 +18,18 @@ struct RootView: View {
             } else {
                 TabView {
                     Tab("Home", systemImage: "house") { HomeView() }
-                    Tab("Things", systemImage: "list.bullet") { ThingsView() }
+                    Tab("Things", systemImage: "shippingbox") { ThingsView() }
                     Tab("Vehicles", systemImage: "car") { VehiclesView() }
                     Tab("Records", systemImage: "doc.text") { RecordsView() }
                 }
-                .tint(Theme.accent)
+                .tint(Theme.platinum)
             }
         }
-        .overlay(alignment: .top) { undoBanner }
-        .alert("Something went wrong", isPresented: Binding(
+        .overlay(alignment: .bottom) { undoBanner }
+        .sensoryFeedback(.success, trigger: status.successPulse)
+        .sensoryFeedback(.selection, trigger: status.selectionPulse)
+        .sheet(item: $costLog) { AddCostSheet(log: $0) }
+        .alert("Couldn't save", isPresented: Binding(
             get: { status.errorMessage != nil },
             set: { if !$0 { status.errorMessage = nil } }
         )) {
@@ -42,8 +46,10 @@ struct RootView: View {
     /// Signed in to iCloud: give a home set up on another iPhone a moment to arrive, so we don't make a second one.
     private var cloudWait: some View {
         VStack(spacing: 16) {
-            ProgressView()
-            Text("Checking iCloud for your home…").font(.headline)
+            Image(systemName: "house").font(.system(size: 48, weight: .light)).foregroundStyle(Theme.accent)
+            Text("NVNTRY").font(.title.weight(.semibold)).tracking(4)
+            ProgressView().tint(Theme.platinum)
+            Text("Looking in iCloud for your home…").font(.subheadline).foregroundStyle(Theme.secondary)
             Button("Set up a new home") { waitedForCloud = true }
                 .frame(minHeight: 44)
         }
@@ -62,19 +68,29 @@ struct RootView: View {
             HStack(spacing: 12) {
                 Text(offer.message).font(.subheadline.weight(.medium)).lineLimit(2)
                 Spacer(minLength: 8)
+                if let log = status.lastLog {
+                    Button("Add cost") {
+                        costLog = log
+                        status.undo = nil
+                    }
+                    .font(.headline)
+                    .foregroundStyle(Theme.accent)
+                    .frame(minWidth: 44, minHeight: 44)
+                }
                 Button("Undo") {
                     offer.perform()
                     status.undo = nil
                 }
                 .font(.headline)
+                .foregroundStyle(Theme.platinum)
                 .frame(minWidth: 44, minHeight: 44)
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 6)
-            .background(.regularMaterial, in: Capsule())
+            .glassEffect(.regular, in: .capsule)
             .padding(.horizontal, 12)
-            .padding(.top, 4)
-            .transition(.move(edge: .top).combined(with: .opacity))
+            .padding(.bottom, 92)
+            .transition(.move(edge: .bottom).combined(with: .opacity))
             .accessibilityElement(children: .contain)
         }
     }
@@ -137,20 +153,19 @@ struct SetupView: View {
                 Section {
                     Button {
                         needsHouseWalk = true
-                        UserDefaults.standard.set(true, forKey: "houseWalkOffered")
                         Actions.makeHome(name: name, isHouse: isHouse,
                                          picked: choices.filter { picked.contains($0.name) }, in: context)
-                        Notifications.requestPermission()
                     } label: {
                         Text("Start the house walk").font(.headline).frame(maxWidth: .infinity, minHeight: 44)
                     }
                     .buttonStyle(.borderedProminent)
+                    .tint(Theme.accent)
                     .foregroundStyle(Theme.onAccent)
                 }
                 .listRowBackground(Theme.labelGround)
             }
             .themedList()
-            .navigationTitle("Welcome to NVNTRY")
+            .navigationTitle("Let's draw your home")
         }
     }
 }
@@ -194,7 +209,8 @@ struct RecordsView: View {
                 .listRowBackground(Theme.labelGround)
                 Section("Work history") {
                     if logs.isEmpty {
-                        Text("Work you mark done shows up here.").foregroundStyle(Theme.secondary)
+                        ContentUnavailableView("No work logged yet", systemImage: "clock.arrow.circlepath",
+                                               description: Text("Work you mark done shows up here."))
                     }
                     ForEach(logs.prefix(100)) { log in
                         VStack(alignment: .leading, spacing: 2) {
