@@ -5,10 +5,12 @@ struct ThingsView: View {
     @Query(sort: \Place.createdAt) private var places: [Place]
     @Query private var items: [Item]
     @AppStorage(CurrentHome.key) private var currentHomeID = ""
+    @Environment(\.dueSoonLeadDays) private var soonDays
 
     private var home: Place? { CurrentHome.pick(places, id: currentHomeID) }
     @State private var search = ""
     @State private var showAdd = false
+    @State private var showSettings = false
 
     private var archived: [Item] {
         items.filter { $0.archivedAt != nil && $0.vehicleRoot == nil && $0.home == home }.sorted { $0.name < $1.name }
@@ -44,6 +46,7 @@ struct ThingsView: View {
                 if (home?.sortedSpaces.flatMap { $0.activeItems } ?? []).isEmpty && archived.isEmpty {
                     ContentUnavailableView("No things yet", systemImage: "shippingbox",
                                            description: Text("Scan your home or tap + to add what you own."))
+                        .accessibilityHint(soonDays == ReminderPreferences.defaultSoonDays ? "" : "Due soon is \(soonDays) days")
                 }
             }
             .searchable(text: $search, prompt: "Search things")
@@ -55,7 +58,11 @@ struct ThingsView: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { showAdd = true } label: { Label("Add", systemImage: "plus") }
                 }
+                ToolbarItem(placement: .topBarTrailing) {
+                    SettingsToolbarButton(showSettings: $showSettings)
+                }
             }
+            .sheet(isPresented: $showSettings) { SettingsView() }
             .sheet(isPresented: $showAdd) { AddSheet() }
             .navigationDestination(for: Item.self) { ThingDetailView(item: $0) }
             .navigationDestination(for: Space.self) { SpaceView(space: $0) }

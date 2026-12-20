@@ -12,7 +12,9 @@ enum DueState: Int, Comparable {
 
 /// Pure date math for upkeep schedules. No SwiftData here, so it is easy to test.
 enum Schedule {
-    static let soonDays = 14
+    /// Default due-soon window. Settings can change the live value through `ReminderPreferences`.
+    static let defaultSoonDays = 14
+    static var soonDays: Int { ReminderPreferences.soonDays }
 
     static func nextDue(lastDone: Date, months: Int, calendar: Calendar = .current) -> Date {
         calendar.date(byAdding: .month, value: max(months, 1), to: lastDone) ?? lastDone
@@ -24,7 +26,7 @@ enum Schedule {
         return calendar.dateComponents([.day], from: start, to: end).day ?? 0
     }
 
-    static func state(nextDue: Date, now: Date = Date(), calendar: Calendar = .current) -> DueState {
+    static func state(nextDue: Date, now: Date = Date(), calendar: Calendar = .current, soonDays: Int = Schedule.soonDays) -> DueState {
         let days = daysUntil(nextDue, from: now, calendar: calendar)
         if days < 0 { return .overdue }
         if days == 0 { return .due }
@@ -32,7 +34,7 @@ enum Schedule {
         return .ok
     }
 
-    static func dueText(nextDue: Date, now: Date = Date(), calendar: Calendar = .current) -> String {
+    static func dueText(nextDue: Date, now: Date = Date(), calendar: Calendar = .current, soonDays: Int = Schedule.soonDays) -> String {
         let days = daysUntil(nextDue, from: now, calendar: calendar)
         if days < -1 { return "\(-days) days overdue" }
         if days == -1 { return "1 day overdue" }

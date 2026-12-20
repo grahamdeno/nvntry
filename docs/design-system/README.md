@@ -9,7 +9,7 @@ The house drawing stays the home screen. Tokens live in code in `App/NVNTRY/View
 - The home screen fits one screen with no scrolling: the house drawing takes the height that is left, room chips sit under it, and the task card holds the one task and the link to All upkeep. It scrolls only at accessibility text sizes.
 - Status is never color alone: every state has a shape and a word (● OK, ▲ Soon or Due, ■ Overdue).
 - Actions are words, never icon-only. Every gesture (pinch, swipe) also has a button and a VoiceOver action.
-- Bottom bar: Home, Things, Vehicles, Records. The home's name at the top of Home switches homes. Add is the + button. Room scan is not on the bar.
+- Bottom bar: Home, Things, Vehicles, Records. The home's name at the top of Home switches homes. Add is the + button. Settings is the gear button. Room scan is not on the bar.
 - Text uses Dynamic Type styles and grows without clipping; touch targets are at least 44 by 44 points.
 - Contrast meets WCAG AA in light and dark (checked; values below).
 - Cobalt marks interactive controls: primary buttons, selected tabs, links, ON toggles. Soon is amber. Overdue is red. Secondary grey is for supporting text only.
@@ -66,6 +66,7 @@ Costs, odometer readings and dates use monospaced digits.
 | Room chip | OK, Soon, Due, Overdue; context menu Open and Rescan | Button, name plus status |
 | Lifespan bar (`LifespanBar`) | visible track, cobalt fill, labeled warranty tick | "Lifespan used: 75 percent" |
 | Thing page (`ThingDetailView`) | read-first hero, metric strip, specs, photos and manuals; Edit opens a sheet | Copy model and serial |
+| Settings sheet (`SettingsView`) | inset grouped form: Appearance, Reminders, Homes & units, Data & backup, About | Gear button named Settings |
 
 ## Icon and brand
 

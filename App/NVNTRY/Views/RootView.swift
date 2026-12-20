@@ -7,6 +7,8 @@ struct RootView: View {
     @Query private var places: [Place]
     @ObservedObject private var status = AppStatus.shared
     @AppStorage("launchWalkAfterSetup") private var launchWalkAfterSetup = false
+    @AppStorage(ReminderPreferences.soonDaysKey) private var soonDays = ReminderPreferences.defaultSoonDays
+    @AppStorage(DistanceUnit.key) private var distanceUnit = DistanceUnit.miles.rawValue
     @State private var waitedForCloud = RootView.skipCloudWait
     @State private var costLog: WorkLog?
     @State private var showSetupWalk = false
@@ -46,6 +48,8 @@ struct RootView: View {
                     Tab("Records", systemImage: "doc.text") { RecordsView() }
                 }
                 .tint(Theme.accent)
+                .environment(\.dueSoonLeadDays, soonDays)
+                .environment(\.distanceUnitRaw, distanceUnit)
                 .fullScreenCover(isPresented: $showSetupWalk) {
                     HouseWalkView()
                 }
@@ -227,6 +231,7 @@ struct RecordsView: View {
     private var items: [Item] { allItems.filter { $0.home == home } }
     @State private var exportURLs: [URL] = []
     @State private var remindersAllowed = true
+    @State private var showSettings = false
 
     private var spentThisYear: Double {
         let year = Calendar.current.component(.year, from: Date())
@@ -301,10 +306,16 @@ struct RecordsView: View {
             .themedList()
             .navigationTitle("Records")
             .navigationBarTitleDisplayMode(.large)
-            .toolbar { HomeSwitcherToolbar() }
-            .task { remindersAllowed = await Notifications.isAllowed() }
+            .toolbar {
+                HomeSwitcherToolbar()
+                ToolbarItem(placement: .topBarTrailing) {
+                    SettingsToolbarButton(showSettings: $showSettings)
+                }
+            }
+            .sheet(isPresented: $showSettings) { SettingsView() }
+            .task { remindersAllowed = await Notifications.isAllowed() && ReminderPreferences.enabled }
             .onChange(of: scenePhase) { _, phase in
-                if phase == .active { Task { remindersAllowed = await Notifications.isAllowed() } }
+                if phase == .active { Task { remindersAllowed = await Notifications.isAllowed() && ReminderPreferences.enabled } }
             }
         }
     }

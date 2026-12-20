@@ -130,6 +130,26 @@ enum Actions {
         return item
     }
 
+    static func renameHome(_ home: Place, to name: String, in context: ModelContext) {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        home.name = trimmed
+        save(context)
+    }
+
+    /// Deletes a home only when another home remains, so the app never lands on an empty store by accident.
+    static func deleteHome(_ home: Place, in context: ModelContext) {
+        let homes = CurrentHome.homes((try? context.fetch(FetchDescriptor<Place>())) ?? [])
+        guard homes.count > 1, homes.contains(where: { $0.persistentModelID == home.persistentModelID }) else { return }
+        let deletedID = home.uid
+        context.delete(home)
+        save(context)
+        if UserDefaults.standard.string(forKey: CurrentHome.key) == deletedID {
+            let remaining = CurrentHome.homes((try? context.fetch(FetchDescriptor<Place>())) ?? [])
+            UserDefaults.standard.set(remaining.first?.uid ?? "", forKey: CurrentHome.key)
+        }
+    }
+
     static func addSpace(named name: String, to place: Place, in context: ModelContext) {
         let existing = place.sortedSpaces
         let bottom = existing.filter { $0.isOnPlan }.map { $0.planY + $0.planH }.max() ?? 0
