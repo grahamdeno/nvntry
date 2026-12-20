@@ -44,6 +44,22 @@ enum Schedule {
         style.timeZone = calendar.timeZone
         return "Due " + nextDue.formatted(style)
     }
+
+    /// Natural house-walk question for an upkeep title.
+    static func lastDoneQuestion(for title: String) -> String {
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return "When did you last look after this?" }
+        let first = trimmed.split(separator: " ").first.map { $0.lowercased() } ?? ""
+        let verbs: Set<String> = [
+            "replace", "clean", "test", "flush", "check", "run", "lubricate",
+            "rotate", "inspect", "change", "service", "descale", "bleed",
+        ]
+        let lowered = trimmed.prefix(1).lowercased() + trimmed.dropFirst()
+        if verbs.contains(first) {
+            return "When did you last \(lowered)?"
+        }
+        return "When did you last do the \(lowered)?"
+    }
 }
 
 /// Answers from the house walk: roughly when an upkeep was last done.

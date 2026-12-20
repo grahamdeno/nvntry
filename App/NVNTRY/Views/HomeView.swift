@@ -87,8 +87,9 @@ struct HomeView: View {
             if let home {
                 DollhouseView(spaces: home.sortedSpaces, highlight: highlightedRoom) { path.append($0) }
                     .frame(minHeight: 150, maxHeight: fill ? .infinity : 280)
+                    .padding(.bottom, hasModel ? 0 : 52)
                     .overlay(alignment: .bottomTrailing) {
-                        if !hasModel { scanButton.padding(8) }
+                        if !hasModel { scanButton.padding(.trailing, 8).padding(.bottom, 4) }
                     }
                 spaceStrip(home)
             } else {
@@ -135,11 +136,10 @@ struct HomeView: View {
                 .font(.subheadline.weight(.semibold))
                 .padding(.horizontal, 14)
                 .frame(minHeight: 44)
-                .background(Theme.labelGround, in: Capsule())
-                .overlay(Capsule().strokeBorder(Theme.accent.opacity(0.6), lineWidth: 1))
         }
         .buttonStyle(.plain)
         .foregroundStyle(Theme.accent)
+        .glassEffect(.regular.interactive(), in: .capsule)
         .accessibilityHint("Walk each room once and your real floor plan replaces this drawing")
     }
 
@@ -152,7 +152,7 @@ struct HomeView: View {
                         HStack(spacing: 6) {
                             Image(systemName: state.symbol)
                                 .imageScale(.small)
-                                .foregroundStyle(state == .ok ? Theme.secondary : state.textColor)
+                                .foregroundStyle(state.iconColor)
                             Text(space.name)
                                 .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(Theme.text)
@@ -196,7 +196,7 @@ struct WalkOfferCard: View {
                         Text("Start").font(.headline).frame(minWidth: 90, minHeight: 44)
                     }
                     .buttonStyle(.borderedProminent)
-                   .tint(Theme.accent)
+                    .tint(Theme.accent)
                     .foregroundStyle(Theme.onAccent)
                     .buttonBorderShape(.capsule)
                     Button("Not now", action: onLater).frame(minHeight: 44)
@@ -214,6 +214,7 @@ struct WalkOfferCard: View {
 struct TaskCard: View {
     @Environment(\.modelContext) private var context
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     let upkeep: Upkeep?
     let next: Upkeep?
     var total: Int = 0
@@ -257,10 +258,11 @@ struct TaskCard: View {
                         Spacer(minLength: 8)
                         Text("All upkeep · \(total)")
                             .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(Theme.platinum)
+                            .foregroundStyle(Theme.accent)
+                            .monospacedDigit()
                         Image(systemName: "chevron.right")
                             .font(.footnote.weight(.semibold))
-                            .foregroundStyle(Theme.platinum)
+                            .foregroundStyle(Theme.accent)
                     }
                     .frame(minHeight: 44)
                     .contentShape(Rectangle())
@@ -273,10 +275,6 @@ struct TaskCard: View {
         .padding(.bottom, 6)
         .frame(maxWidth: .infinity, alignment: .leading)
         .glassEffect(.regular, in: .rect(cornerRadius: 28))
-        .overlay(
-            RoundedRectangle(cornerRadius: 28, style: .continuous)
-                .strokeBorder(Theme.accent.opacity(upkeep.map { $0.state() >= .soon } == true ? 0.5 : 0), lineWidth: 1)
-        )
         .overlay {
             if finishing {
                 Image(systemName: "checkmark.circle.fill")
@@ -294,21 +292,62 @@ struct TaskCard: View {
     @ViewBuilder
     private func dueContent(_ upkeep: Upkeep) -> some View {
         let state = upkeep.state()
-        StatusPill(state: state, text: pillText(upkeep))
-        Text(upkeep.title)
-            .font(.title2.bold())
-            .foregroundStyle(Theme.text)
-        if let name = upkeep.item?.name {
-            Text(upkeep.detail.isEmpty ? name : "\(name) · \(upkeep.detail)")
-                .font(.subheadline)
-                .foregroundStyle(Theme.secondary)
-                .lineLimit(2)
+        VStack(alignment: .leading, spacing: 8) {
+            StatusPill(state: state, text: pillText(upkeep))
+            if let item = upkeep.item {
+                NavigationLink(value: item) {
+                    taskHeader(upkeep)
+                }
+                .buttonStyle(.plain)
+            } else {
+                taskHeader(upkeep)
+            }
+            actionRow(upkeep)
         }
-        ViewThatFits {
-            HStack(spacing: 10) { doneButton(upkeep); laterMenu(upkeep) }
-            VStack(spacing: 8) { doneButton(upkeep); laterMenu(upkeep) }
+        .opacity(finishing ? 0.08 : 1)
+    }
+
+    private func taskHeader(_ upkeep: Upkeep) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(upkeep.title)
+                    .font(.title2.bold())
+                    .foregroundStyle(Theme.text)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 8)
+                if upkeep.item != nil {
+                    Image(systemName: "chevron.right")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Theme.secondary)
+                }
+            }
+            if let name = upkeep.item?.name {
+                Text(upkeep.detail.isEmpty ? name : "\(name) · \(upkeep.detail)")
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
-        .padding(.top, 2)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+        .accessibilityHint("Opens this thing")
+    }
+
+    @ViewBuilder
+    private func actionRow(_ upkeep: Upkeep) -> some View {
+        if typeSize.isAccessibilitySize {
+            VStack(spacing: 8) {
+                doneButton(upkeep)
+                laterMenu(upkeep)
+            }
+            .padding(.top, 2)
+        } else {
+            HStack(spacing: 10) {
+                doneButton(upkeep)
+                laterMenu(upkeep)
+            }
+            .padding(.top, 2)
+        }
     }
 
     private func doneButton(_ upkeep: Upkeep) -> some View {
@@ -323,7 +362,7 @@ struct TaskCard: View {
             Text("Done").font(.headline).frame(maxWidth: .infinity, minHeight: 44)
         }
         .buttonStyle(.borderedProminent)
-       .tint(Theme.accent)
+        .tint(Theme.accent)
         .foregroundStyle(Theme.onAccent)
         .buttonBorderShape(.capsule)
         .disabled(finishing)
@@ -339,7 +378,7 @@ struct TaskCard: View {
             Text("Later").font(.headline).frame(maxWidth: .infinity, minHeight: 44)
         }
         .buttonStyle(.bordered)
-        .tint(Theme.platinum)
+        .tint(Theme.secondary)
         .buttonBorderShape(.capsule)
     }
 

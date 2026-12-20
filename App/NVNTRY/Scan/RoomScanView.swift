@@ -23,7 +23,7 @@ struct ScannedRoom: Identifiable {
 // MARK: - Capture
 
 /// Runs one AR session across several rooms, so every room lands in the same coordinate space.
-@MainActor
+/// Not MainActor-isolated as a class: RoomCaptureViewDelegate inherits NSCoding, which must stay nonisolated.
 final class RoomScanController: NSObject, ObservableObject, RoomCaptureViewDelegate {
     @Published var captured: [CapturedRoom] = []
     @Published var isCapturing = false
@@ -45,18 +45,21 @@ final class RoomScanController: NSObject, ObservableObject, RoomCaptureViewDeleg
     required init?(coder: NSCoder) { super.init() }
     nonisolated func encode(with coder: NSCoder) {}
 
+    @MainActor
     func startRoom() {
         errorText = nil
         isCapturing = true
         captureView.captureSession.run(configuration: RoomCaptureSession.Configuration())
     }
 
+    @MainActor
     func finishRoom() {
         isCapturing = false
         isProcessing = true
         captureView.captureSession.stop(pauseARSession: false)
     }
 
+    @MainActor
     func endSession() {
         if isCapturing { captureView.captureSession.stop() }
         isCapturing = false

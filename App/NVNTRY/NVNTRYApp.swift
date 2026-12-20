@@ -6,7 +6,7 @@ struct NVNTRYApp: App {
     let container: ModelContainer
 
     init() {
-        let schema = Schema([Place.self, Space.self, Item.self, Upkeep.self, WorkLog.self])
+        let schema = Schema([Place.self, Space.self, Item.self, Upkeep.self, WorkLog.self, Attachment.self])
         // Unit tests run unsigned, without iCloud entitlements: use a store in memory only.
         if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil {
             let memory = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)
@@ -34,7 +34,7 @@ struct NVNTRYApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
-                .tint(Theme.platinum)
+                .tint(Theme.accent)
         }
         .modelContainer(container)
     }

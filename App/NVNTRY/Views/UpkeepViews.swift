@@ -30,9 +30,17 @@ struct AllUpkeepView: View {
     @ViewBuilder
     private func group(_ title: String, _ list: [Upkeep]) -> some View {
         if !list.isEmpty {
-            Section(title) {
+            Section {
                 ForEach(list) { upkeep in
                     UpkeepRow(upkeep: upkeep) { editing = upkeep }
+                }
+            } header: {
+                HStack {
+                    Text(title)
+                    Spacer()
+                    Text("\(list.count)")
+                        .monospacedDigit()
+                        .foregroundStyle(Theme.secondary)
                 }
             }
             .listRowBackground(Theme.labelGround)
@@ -62,9 +70,20 @@ struct UpkeepRow: View {
             }
             .buttonStyle(.plain)
             .accessibilityHint("Edit how often and when it was last done")
-            Button("Done") { Actions.markDone(upkeep, in: context) }
-                .buttonStyle(.bordered)
-                .controlSize(.large)
+            Button {
+                Actions.markDone(upkeep, in: context)
+            } label: {
+                Image(systemName: "checkmark")
+                    .font(.footnote.weight(.bold))
+                    .foregroundStyle(checkForeground)
+                    .frame(width: 28, height: 28)
+                    .background(checkFill, in: Circle())
+                    .overlay(Circle().strokeBorder(checkStroke, lineWidth: 1.5))
+                    .frame(width: 44, height: 44)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Done")
+            .accessibilityHint("Marks \(upkeep.title) done")
         }
         .swipeActions(edge: .trailing, allowsFullSwipe: true) {
             Button { Actions.markDone(upkeep, in: context) } label: { Label("Done", systemImage: "checkmark") }
@@ -72,7 +91,7 @@ struct UpkeepRow: View {
         }
         .swipeActions(edge: .leading, allowsFullSwipe: true) {
             Button { Actions.postpone(upkeep, days: 30, in: context) } label: { Label("Later", systemImage: "clock") }
-                .tint(Theme.platinum)
+                .tint(Theme.secondary)
         }
         .contextMenu {
             Button { Actions.markDone(upkeep, in: context) } label: { Label("Done", systemImage: "checkmark") }
@@ -81,6 +100,12 @@ struct UpkeepRow: View {
             Button(action: onEdit) { Label("Edit", systemImage: "pencil") }
         }
     }
+
+    private var urgent: Bool { upkeep.state() >= .soon }
+
+    private var checkFill: Color { urgent ? Theme.accent.opacity(0.12) : Color.clear }
+    private var checkStroke: Color { urgent ? Theme.accent : Theme.secondary.opacity(0.45) }
+    private var checkForeground: Color { urgent ? Theme.accent : Theme.secondary }
 }
 
 struct EditUpkeepSheet: View {
@@ -100,17 +125,20 @@ struct EditUpkeepSheet: View {
                             TextField("Miles", value: $upkeep.intervalMiles, format: .number)
                                 .keyboardType(.numberPad)
                                 .multilineTextAlignment(.trailing)
+                                .monospacedDigit()
                         }
                         LabeledContent("Miles when last done") {
                             TextField("Miles", value: $upkeep.lastDoneMiles, format: .number)
                                 .keyboardType(.numberPad)
                                 .multilineTextAlignment(.trailing)
+                                .monospacedDigit()
                         }
                     }
                     DatePicker("Last done", selection: $upkeep.lastDone, in: ...Date(), displayedComponents: .date)
                     TextField("Notes, like the filter size", text: $upkeep.detail, axis: .vertical)
                 } footer: {
                     Text("Next due: \(upkeep.nextDue.formatted(date: .long, time: .omitted))")
+                        .monospacedDigit()
                 }
                 .listRowBackground(Theme.labelGround)
                 if upkeep.postponedUntil != nil {
@@ -168,6 +196,7 @@ struct HouseWalkView: View {
     @State private var index = 0
     @State private var separately = false
     @State private var scanningItem: Item?
+    @State private var separateAnswers: [String: LastDoneAnswer] = [:]
 
     private var current: Item? {
         guard index < order.count else { return nil }
@@ -178,104 +207,127 @@ struct HouseWalkView: View {
 
     var body: some View {
         NavigationStack {
-            VStack(alignment: .leading, spacing: 14) {
-                if let item = current {
-                    ProgressView(value: Double(index), total: Double(max(order.count, 1)))
-                        .tint(Theme.accent)
-                        .accessibilityLabel("\(index + 1) of \(order.count)")
-                    if let home {
-                        DollhouseView(spaces: home.sortedSpaces, highlight: item.homeSpace, showsLabels: false)
-                            .frame(height: 120)
-                            .accessibilityHidden(true)
-                    }
-                    Text([item.homeSpace?.name ?? item.vehicleRoot?.name, "\(index + 1) of \(order.count)"]
-                        .compactMap { $0 }.joined(separator: " · "))
-                        .font(.footnote.weight(.semibold)).foregroundStyle(Theme.secondary)
-                    Text(item.name).font(.title.bold())
-                    let upkeeps = item.sortedUpkeeps
-                    if separately {
-                        ForEach(upkeeps) { upkeep in
-                            HStack {
-                                Text(upkeep.title).font(.body)
-                                Spacer()
-                                Menu {
-                                    ForEach(LastDoneAnswer.allCases, id: \.self) { answer in
-                                        Button(answer.label) { Actions.answer(upkeep, answer, in: context) }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    if let item = current {
+                        ProgressView(value: Double(index), total: Double(max(order.count, 1)))
+                            .tint(Theme.accent)
+                            .accessibilityLabel("\(index + 1) of \(order.count)")
+                        if let home {
+                            DollhouseView(spaces: home.sortedSpaces, highlight: item.homeSpace, showsLabels: false)
+                                .frame(height: 120)
+                                .accessibilityHidden(true)
+                        }
+                        Text([item.homeSpace?.name ?? item.vehicleRoot?.name, "\(index + 1) of \(order.count)"]
+                            .compactMap { $0 }.joined(separator: " · "))
+                            .font(.footnote.weight(.semibold)).foregroundStyle(Theme.secondary)
+                            .textCase(.uppercase)
+                        Text(item.name).font(.title.bold())
+                        let upkeeps = item.sortedUpkeeps
+                        if separately {
+                            ForEach(upkeeps) { upkeep in
+                                HStack {
+                                    Text(upkeep.title).font(.body)
+                                    Spacer()
+                                    Menu {
+                                        ForEach(LastDoneAnswer.allCases, id: \.self) { answer in
+                                            Button(answer.label) {
+                                                Actions.answer(upkeep, answer, in: context)
+                                                separateAnswers[upkeep.uid] = answer
+                                            }
+                                        }
+                                    } label: {
+                                        HStack(spacing: 4) {
+                                            if let chosen = separateAnswers[upkeep.uid] {
+                                                Image(systemName: "checkmark")
+                                                Text(chosen.label)
+                                            } else {
+                                                Text("Choose…")
+                                            }
+                                            Image(systemName: "chevron.down")
+                                                .font(.caption.weight(.semibold))
+                                        }
+                                        .font(.subheadline.weight(.semibold))
+                                        .padding(.horizontal, 12)
+                                        .frame(minHeight: 44)
+                                        .background(Theme.labelGround, in: Capsule())
                                     }
-                                } label: {
-                                    Text("Last done…").frame(minHeight: 44)
+                                    .foregroundStyle(Theme.accent)
                                 }
                             }
+                            Button {
+                                next()
+                            } label: {
+                                Text("Next").font(.headline).frame(maxWidth: .infinity, minHeight: 50)
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .tint(Theme.accent)
+                            .foregroundStyle(Theme.onAccent)
+                        } else {
+                            Text(question(for: upkeeps))
+                                .font(.body).foregroundStyle(Theme.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                            VStack(spacing: 10) {
+                                ForEach(LastDoneAnswer.allCases, id: \.self) { answer in
+                                    Button {
+                                        for upkeep in upkeeps { Actions.answer(upkeep, answer, in: context) }
+                                        next()
+                                    } label: {
+                                        Text(answer.label).font(.headline).frame(maxWidth: .infinity, minHeight: 48)
+                                    }
+                                    .buttonStyle(.bordered)
+                                    .tint(Theme.accent)
+                                    .buttonBorderShape(.roundedRectangle(radius: 14))
+                                }
+                            }
+                            if upkeeps.count > 1 {
+                                Button("Answer each task separately") { separately = true }
+                                    .frame(minHeight: 44)
+                                    .foregroundStyle(Theme.accent)
+                            }
+                            Text("Your answer sets the first due date. You can change it later.")
+                                .font(.footnote)
+                                .foregroundStyle(Theme.secondary)
                         }
+                        if item.modelNumber.isEmpty, !item.isVehicle, LabelScanner.isAvailable {
+                            Button {
+                                scanningItem = item
+                            } label: {
+                                Label("Scan its label for model and serial", systemImage: "text.viewfinder")
+                                    .frame(maxWidth: .infinity, minHeight: 44)
+                            }
+                            .foregroundStyle(Theme.accent)
+                        }
+                    } else {
+                        Spacer(minLength: 40)
+                        Image(systemName: "checkmark.circle.fill").font(.system(size: 56)).foregroundStyle(Theme.accent)
+                            .frame(maxWidth: .infinity)
+                        Text("That's the whole house").font(.largeTitle.bold())
+                            .frame(maxWidth: .infinity)
+                        Text("Home now shows what needs doing first. Anything you didn't know is on the list to check.")
+                            .foregroundStyle(Theme.secondary)
+                            .multilineTextAlignment(.center)
+                            .frame(maxWidth: .infinity)
                         Button {
-                            next()
+                            finish()
                         } label: {
-                            Text("Next").font(.headline).frame(maxWidth: .infinity, minHeight: 50)
+                            Text("Show my home").font(.headline).frame(maxWidth: .infinity, minHeight: 50)
                         }
                         .buttonStyle(.borderedProminent)
-                       .tint(Theme.accent)
+                        .tint(Theme.accent)
                         .foregroundStyle(Theme.onAccent)
-                    } else {
-                        Text(upkeeps.count == 1
-                             ? "When was \(upkeeps[0].title.lowercased()) last done?"
-                             : "When was it last looked after? (\(upkeeps.map { $0.title.lowercased() }.joined(separator: ", ")))")
-                            .font(.body).foregroundStyle(Theme.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                        VStack(spacing: 10) {
-                            ForEach(LastDoneAnswer.allCases, id: \.self) { answer in
-                                Button {
-                                    for upkeep in upkeeps { Actions.answer(upkeep, answer, in: context) }
-                                    next()
-                                } label: {
-                                    Text(answer.label).font(.headline).frame(maxWidth: .infinity, minHeight: 48)
-                                }
-                                .buttonStyle(.bordered)
-                                .tint(Theme.platinum)
-                                .buttonBorderShape(.roundedRectangle(radius: 14))
-                            }
-                        }
-                        if upkeeps.count > 1 {
-                            Button("Answer each task separately") { separately = true }
-                                .frame(minHeight: 44)
-                                .foregroundStyle(Theme.platinum)
-                        }
                     }
-                    if item.modelNumber.isEmpty, !item.isVehicle, LabelScanner.isAvailable {
-                        Button {
-                            scanningItem = item
-                        } label: {
-                            Label("Scan its label for model and serial", systemImage: "text.viewfinder")
-                                .frame(maxWidth: .infinity, minHeight: 44)
-                        }
-                        .foregroundStyle(Theme.platinum)
-                    }
-                    Spacer(minLength: 0)
-                } else {
-                    Spacer()
-                    Image(systemName: "checkmark.circle.fill").font(.system(size: 56)).foregroundStyle(Theme.accent)
-                    Text("That's the whole house").font(.largeTitle.bold())
-                    Text("Home now shows what needs doing first. Anything you didn't know is on the list to check.")
-                        .foregroundStyle(Theme.secondary)
-                    Button {
-                        finish()
-                    } label: {
-                        Text("Show my home").font(.headline).frame(maxWidth: .infinity, minHeight: 50)
-                    }
-                    .buttonStyle(.borderedProminent)
-                   .tint(Theme.accent)
-                    .foregroundStyle(Theme.onAccent)
-                    Spacer()
                 }
+                .padding(24)
             }
-            .padding(24)
             .themedScreen()
             .navigationTitle("House walk")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Finish later") { finish() }
-                }
                 if current != nil {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Finish later") { finish() }
+                    }
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Skip") { next() }
                     }
@@ -299,8 +351,16 @@ struct HouseWalkView: View {
         }
     }
 
+    private func question(for upkeeps: [Upkeep]) -> String {
+        if upkeeps.count == 1 {
+            return Schedule.lastDoneQuestion(for: upkeeps[0].title)
+        }
+        return "When was it last looked after? (\(upkeeps.map { $0.title.lowercased() }.joined(separator: ", ")))"
+    }
+
     private func next() {
         separately = false
+        separateAnswers = [:]
         index += 1
         if index >= order.count {
             needsHouseWalk = false

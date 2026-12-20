@@ -3,10 +3,10 @@ import SwiftData
 
 /// Everything as CSV files the user owns: things, and the full work history. Backs "stays yours".
 enum CSVExport {
-    static let header = ["Space", "Level", "Name", "Category", "Make", "Model", "Serial",
+    static let header = ["Home", "Space", "Level", "Name", "Category", "Make", "Model", "Serial",
                          "Purchased", "Price", "Warranty ends", "Expected life (years)",
                          "Total spent", "Next upkeep", "Next due", "Owned before"]
-    static let historyHeader = ["Date", "Work", "Thing", "Space", "Cost", "Note"]
+    static let historyHeader = ["Home", "Date", "Work", "Thing", "Space", "Cost", "Note"]
 
     static func escape(_ field: String) -> String {
         if field.contains(",") || field.contains("\"") || field.contains("\n") {
@@ -27,7 +27,8 @@ enum CSVExport {
         let rows: [[String]] = items.sorted { $0.name < $1.name }.map { item in
             let next = item.nextUpkeep
             return [
-                item.homeSpace?.name ?? "",
+                item.home?.name ?? "",
+                item.homeSpace?.name ?? item.vehicleRoot?.name ?? "",
                 item.level,
                 item.name,
                 item.category,
@@ -45,7 +46,8 @@ enum CSVExport {
             ]
         }
         let history: [[String]] = logs.sorted { $0.date > $1.date }.map { log in
-            [log.date.formatted(day), log.title, log.item?.name ?? "", log.item?.homeSpace?.name ?? "",
+            [log.item?.home?.name ?? "", log.date.formatted(day), log.title, log.item?.name ?? "",
+             log.item?.homeSpace?.name ?? log.item?.vehicleRoot?.name ?? "",
              String(format: "%.2f", log.cost), log.note]
         }
         let folder = FileManager.default.temporaryDirectory

@@ -108,6 +108,9 @@ final class Item {
     var upkeeps: [Upkeep]? = []
     @Relationship(deleteRule: .cascade, inverse: \WorkLog.item)
     var logs: [WorkLog]? = []
+    /// Photos, receipts and manuals. Optional and additive so existing stores keep opening.
+    @Relationship(deleteRule: .cascade, inverse: \Attachment.item)
+    var attachments: [Attachment]? = []
 
     init(name: String, category: String = "") {
         self.name = name
@@ -169,6 +172,43 @@ final class Item {
     var nextUpkeep: Upkeep? {
         allUpkeeps.min { $0.nextDue < $1.nextDue }
     }
+
+    var sortedAttachments: [Attachment] {
+        (attachments ?? []).sorted { $0.createdAt < $1.createdAt }
+    }
+
+    var photoAttachment: Attachment? {
+        sortedAttachments.first { $0.kindRaw == AttachmentKind.photo.rawValue }
+    }
+}
+
+enum AttachmentKind: String, CaseIterable {
+    case photo
+    case receipt
+    case manual
+}
+
+/// A photo, receipt or manual kept with a thing. Data lives in external storage for CloudKit.
+@Model
+final class Attachment {
+    var uid: String = ""
+    var kindRaw: String = "photo"
+    var filename: String = ""
+    var createdAt: Date = Date()
+    @Attribute(.externalStorage) var data: Data?
+    var item: Item?
+
+    init(kind: AttachmentKind, filename: String, data: Data?) {
+        self.uid = UUID().uuidString
+        self.kindRaw = kind.rawValue
+        self.filename = filename
+        self.createdAt = Date()
+        self.data = data
+    }
+
+    var kind: AttachmentKind { AttachmentKind(rawValue: kindRaw) ?? .photo }
+
+    var isPDF: Bool { filename.lowercased().hasSuffix(".pdf") }
 }
 
 @Model

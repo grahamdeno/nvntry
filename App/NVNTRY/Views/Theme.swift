@@ -18,26 +18,36 @@ extension Color {
     }
 }
 
-/// Design system tokens (docs/design-system/README.md). Contrast checked to WCAG AA.
+/// Design system tokens (docs/design-system/README.md). Direction A · Blueprint.
+/// Contrast checked to WCAG AA.
 enum Theme {
-    // Palette from the app icon: slate background, gold wrench, platinum key. Contrast checked to WCAG AA.
-    static let ground = Color.dynamic(light: 0xF3F1EC, dark: 0x171A23)
-    static let text = Color.dynamic(light: 0x17191F, dark: 0xECEDEF)
-    static let secondary = Color.dynamic(light: 0x4E5360, dark: 0xA3A7B0)
-    static let accent = Color.dynamic(light: 0x8A5F14, dark: 0xDAAA62)
-    /// Links, chevrons and app tint. Gold is kept for the one thing on each screen that needs you.
-    static let platinum = Color.dynamic(light: 0x4E5360, dark: 0xC9CCD3)
-    /// Text on a gold button: white in light mode, slate in dark mode (gold is too light for white text).
-    static let onAccent = Color.dynamic(light: 0xFFFFFF, dark: 0x171A23)
-    static let highlight = Color.dynamic(light: 0xF6E3BF, dark: 0xF9C059)
-    static let dueFill = Color.dynamic(light: 0xF6E3BF, dark: 0x3A2E17)
-    static let dueText = Color.dynamic(light: 0x7A4A00, dark: 0xF2C46E)
-    static let overdueFill = Color.dynamic(light: 0xF7CBC6, dark: 0x4A1F1C)
-    static let overdueText = Color.dynamic(light: 0x9B1C14, dark: 0xFF9B92)
-    static let floor = Color.dynamic(light: 0xFFFFFF, dark: 0x262B36)
-    static let floorSide = Color.dynamic(light: 0xC9C4B8, dark: 0x0E1016)
-    static let wall = Color.dynamic(light: 0x17191F, dark: 0xECEDEF)
-    static let labelGround = Color.dynamic(light: 0xFFFFFF, dark: 0x1F232D)
+    static let ground = Color.dynamic(light: 0xF5F7FB, dark: 0x0E1117)
+    static let text = Color.dynamic(light: 0x0F172A, dark: 0xF1F5F9)
+    static let secondary = Color.dynamic(light: 0x5B6478, dark: 0x94A3B8)
+    /// Primary actions, selected tabs, links, ON toggles. Separate from secondary so controls never look disabled.
+    static let accent = Color.dynamic(light: 0x2563EB, dark: 0x5B9BFF)
+    /// Kept as an alias of accent so older call sites stay interactive cobalt, never muted grey.
+    static let platinum = accent
+    /// Text on a cobalt button: white in light mode, deep ink in dark mode.
+    static let onAccent = Color.dynamic(light: 0xFFFFFF, dark: 0x0A1222)
+    static let highlight = Color.dynamic(light: 0xF6C453, dark: 0xF0B429)
+    static let dueFill = Color.dynamic(light: 0xFFFBEB, dark: 0x3A2E12)
+    /// Small soon/due text. Darker than the chip hue so it meets 4.5:1 on cards.
+    static let dueText = Color.dynamic(light: 0xB16105, dark: 0xFBBF24)
+    /// Icons and chips for soon/due.
+    static let soon = Color.dynamic(light: 0xD97706, dark: 0xFBBF24)
+    static let overdueFill = Color.dynamic(light: 0xFEE2E2, dark: 0x3A1A1C)
+    /// Small overdue text. Darker than the chip hue so it meets 4.5:1 on cards.
+    static let overdueText = Color.dynamic(light: 0xB42318, dark: 0xFF6B63)
+    /// Icons and chips for overdue.
+    static let overdue = Color.dynamic(light: 0xDC3B2E, dark: 0xFF6B63)
+    static let floor = Color.dynamic(light: 0xFFFFFF, dark: 0x1A2230)
+    static let floorSide = Color.dynamic(light: 0xD6E2F5, dark: 0x152033)
+    static let wall = Color.dynamic(light: 0x2563EB, dark: 0x5B9BFF)
+    static let wallLeft = Color.dynamic(light: 0xC5D4EE, dark: 0x1B2A44)
+    static let wallRight = Color.dynamic(light: 0xAFC3E6, dark: 0x142033)
+    static let litFloor = Color.dynamic(light: 0xF6C453, dark: 0xC9922A)
+    static let labelGround = Color.dynamic(light: 0xFFFFFF, dark: 0x161B24)
 }
 
 extension DueState {
@@ -62,16 +72,24 @@ extension DueState {
 
     var textColor: Color {
         switch self {
-        case .ok, .soon: return Theme.secondary
-        case .due: return Theme.dueText
+        case .ok: return Theme.secondary
+        case .soon, .due: return Theme.dueText
         case .overdue: return Theme.overdueText
+        }
+    }
+
+    var iconColor: Color {
+        switch self {
+        case .ok: return Theme.secondary
+        case .soon, .due: return Theme.soon
+        case .overdue: return Theme.overdue
         }
     }
 
     var floorColor: Color {
         switch self {
         case .ok: return Theme.floor
-        case .soon: return Theme.dueFill.opacity(0.45)
+        case .soon: return Theme.dueFill.opacity(0.7)
         case .due: return Theme.dueFill
         case .overdue: return Theme.overdueFill
         }
@@ -91,13 +109,16 @@ struct StatusLabel: View {
     let text: String
 
     var body: some View {
-        Label {
+        HStack(spacing: 6) {
+            Image(systemName: state.symbol)
+                .imageScale(.small)
+                .foregroundStyle(state.iconColor)
             Text(text)
-        } icon: {
-            Image(systemName: state.symbol).imageScale(.small)
+                .foregroundStyle(state.textColor)
         }
         .font(.footnote.weight(.semibold))
-        .foregroundStyle(state == .soon ? Theme.dueText : state.textColor)
+        .monospacedDigit()
+        .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(state.word). \(text)")
     }
@@ -118,7 +139,7 @@ struct StatusPill: View {
 enum Money {
     static var code: String { Locale.current.currency?.identifier ?? "USD" }
     static func text(_ value: Double) -> String {
-        value.formatted(.currency(code: code).precision(.fractionLength(0...2)))
+        value.formatted(.currency(code: code).precision(.fractionLength(2)))
     }
 }
 
