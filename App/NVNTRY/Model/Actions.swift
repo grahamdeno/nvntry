@@ -89,6 +89,18 @@ enum Actions {
         save(context)
     }
 
+    static func addAttachment(to item: Item, kind: AttachmentKind, filename: String, data: Data, in context: ModelContext) {
+        let attachment = Attachment(kind: kind, filename: filename, data: data)
+        context.insert(attachment)
+        attachment.item = item
+        save(context)
+    }
+
+    static func deleteAttachment(_ attachment: Attachment, in context: ModelContext) {
+        context.delete(attachment)
+        save(context)
+    }
+
     static func addUpkeep(to item: Item, title: String, months: Int, lastDone: Date, detail: String = "", in context: ModelContext) {
         let upkeep = Upkeep(title: title, intervalMonths: months, detail: detail, lastDone: lastDone)
         context.insert(upkeep)

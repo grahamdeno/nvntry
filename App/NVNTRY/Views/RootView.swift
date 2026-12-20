@@ -6,8 +6,31 @@ struct RootView: View {
     @Environment(\.modelContext) private var context
     @Query private var places: [Place]
     @ObservedObject private var status = AppStatus.shared
-    @State private var waitedForCloud = FileManager.default.ubiquityIdentityToken == nil
+    @AppStorage("launchWalkAfterSetup") private var launchWalkAfterSetup = false
+    @State private var waitedForCloud = RootView.skipCloudWait
     @State private var costLog: WorkLog?
+    @State private var showSetupWalk = false
+
+    /// Fresh installs have no local store, so a first-time person should not sit on a six-second spinner.
+    private static var skipCloudWait: Bool {
+        if FileManager.default.ubiquityIdentityToken == nil { return true }
+        return !hasLocalStore
+    }
+
+    private static var hasLocalStore: Bool {
+        let fm = FileManager.default
+        let folders = [
+            fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first,
+            fm.urls(for: .documentDirectory, in: .userDomainMask).first,
+        ].compactMap { $0 }
+        for folder in folders {
+            let names = (try? fm.contentsOfDirectory(atPath: folder.path)) ?? []
+            if names.contains(where: { $0.hasSuffix(".store") || $0.contains("default.store") }) {
+                return true
+            }
+        }
+        return false
+    }
 
     var body: some View {
         Group {
@@ -22,10 +45,15 @@ struct RootView: View {
                     Tab("Vehicles", systemImage: "car") { VehiclesView() }
                     Tab("Records", systemImage: "doc.text") { RecordsView() }
                 }
-                .tint(Theme.platinum)
+                .tint(Theme.accent)
+                .fullScreenCover(isPresented: $showSetupWalk) {
+                    HouseWalkView()
+                }
+                .onAppear { presentWalkIfNeeded() }
+                .onChange(of: places.count) { _, _ in presentWalkIfNeeded() }
             }
         }
-        .overlay(alignment: .bottom) { undoBanner }
+        .overlay(alignment: .top) { undoBanner }
         .sensoryFeedback(.success, trigger: status.successPulse)
         .sensoryFeedback(.selection, trigger: status.selectionPulse)
         .sheet(item: $costLog) { AddCostSheet(log: $0) }
@@ -43,12 +71,19 @@ struct RootView: View {
         }
     }
 
+    private func presentWalkIfNeeded() {
+        if launchWalkAfterSetup && !places.isEmpty {
+            showSetupWalk = true
+            launchWalkAfterSetup = false
+        }
+    }
+
     /// Signed in to iCloud: give a home set up on another iPhone a moment to arrive, so we don't make a second one.
     private var cloudWait: some View {
         VStack(spacing: 16) {
             Image(systemName: "house").font(.system(size: 48, weight: .light)).foregroundStyle(Theme.accent)
             Text("NVNTRY").font(.title.weight(.semibold)).tracking(4)
-            ProgressView().tint(Theme.platinum)
+            ProgressView().tint(Theme.accent)
             Text("Looking in iCloud for your home…").font(.subheadline).foregroundStyle(Theme.secondary)
             Button("Set up a new home") { waitedForCloud = true }
                 .frame(minHeight: 44)
@@ -82,15 +117,16 @@ struct RootView: View {
                     status.undo = nil
                 }
                 .font(.headline)
-                .foregroundStyle(Theme.platinum)
+                .foregroundStyle(Theme.accent)
                 .frame(minWidth: 44, minHeight: 44)
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 6)
             .glassEffect(.regular, in: .capsule)
             .padding(.horizontal, 12)
-            .padding(.bottom, 92)
-            .transition(.move(edge: .bottom).combined(with: .opacity))
+            .padding(.top, 8)
+            .safeAreaPadding(.top)
+            .transition(.move(edge: .top).combined(with: .opacity))
             .accessibilityElement(children: .contain)
         }
     }
@@ -101,6 +137,7 @@ struct RootView: View {
 struct SetupView: View {
     @Environment(\.modelContext) private var context
     @AppStorage("needsHouseWalk") private var needsHouseWalk = false
+    @AppStorage("launchWalkAfterSetup") private var launchWalkAfterSetup = false
     @State private var isHouse = true
     @State private var name = "Home"
     @State private var picked: Set<String> = Set(Defaults.catalog.filter { $0.onByDefault }.map { $0.name })
@@ -117,9 +154,12 @@ struct SetupView: View {
                         .font(.subheadline)
                         .foregroundStyle(Theme.secondary)
                     if RoomCaptureSession.isSupported {
-                        Label("Your iPhone can scan rooms. After this, tap Scan your home on the home screen.", systemImage: "camera.viewfinder")
-                            .font(.footnote)
-                            .foregroundStyle(Theme.secondary)
+                        HStack(alignment: .top, spacing: 6) {
+                            Image(systemName: "camera.viewfinder")
+                            Text("Your iPhone can scan rooms. After this, tap Scan your home on the home screen.")
+                        }
+                        .font(.footnote)
+                        .foregroundStyle(Theme.secondary)
                     }
                 }
                 .listRowBackground(Theme.labelGround)
@@ -150,22 +190,26 @@ struct SetupView: View {
                     }
                 }
                 .listRowBackground(Theme.labelGround)
-                Section {
-                    Button {
-                        needsHouseWalk = true
-                        Actions.makeHome(name: name, isHouse: isHouse,
-                                         picked: choices.filter { picked.contains($0.name) }, in: context)
-                    } label: {
-                        Text("Start the house walk").font(.headline).frame(maxWidth: .infinity, minHeight: 44)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .tint(Theme.accent)
-                    .foregroundStyle(Theme.onAccent)
-                }
-                .listRowBackground(Theme.labelGround)
             }
             .themedList()
             .navigationTitle("Let's draw your home")
+            .safeAreaInset(edge: .bottom) {
+                Button {
+                    needsHouseWalk = true
+                    launchWalkAfterSetup = true
+                    Actions.makeHome(name: name, isHouse: isHouse,
+                                     picked: choices.filter { picked.contains($0.name) }, in: context)
+                } label: {
+                    Text("Start the house walk").font(.headline).frame(maxWidth: .infinity, minHeight: 50)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(Theme.accent)
+                .foregroundStyle(Theme.onAccent)
+                .buttonBorderShape(.capsule)
+                .padding(.horizontal, 20)
+                .padding(.vertical, 12)
+                .background(.bar)
+            }
         }
     }
 }
@@ -202,9 +246,9 @@ struct RecordsView: View {
                     .listRowBackground(Theme.labelGround)
                 }
                 Section("Spent") {
-                    LabeledContent("Upkeep this year", value: Money.text(spentThisYear))
-                    LabeledContent("Upkeep all time", value: Money.text(logs.reduce(0) { $0 + $1.cost }))
-                    LabeledContent("Purchases recorded", value: Money.text(items.reduce(0) { $0 + $1.purchasePrice }))
+                    LabeledContent("Upkeep this year", value: Money.text(spentThisYear)).monospacedDigit()
+                    LabeledContent("Upkeep all time", value: Money.text(logs.reduce(0) { $0 + $1.cost })).monospacedDigit()
+                    LabeledContent("Purchases recorded", value: Money.text(items.reduce(0) { $0 + $1.purchasePrice })).monospacedDigit()
                 }
                 .listRowBackground(Theme.labelGround)
                 Section("Work history") {
@@ -217,11 +261,16 @@ struct RecordsView: View {
                             HStack {
                                 Text(log.title).font(.body.weight(.medium))
                                 Spacer()
-                                if log.cost > 0 { Text(Money.text(log.cost)).foregroundStyle(Theme.secondary) }
+                                if log.cost > 0 {
+                                    Text(Money.text(log.cost))
+                                        .foregroundStyle(Theme.secondary)
+                                        .monospacedDigit()
+                                }
                             }
                             Text([log.item?.name, log.date.formatted(date: .abbreviated, time: .omitted)]
                                 .compactMap { $0 }.joined(separator: " · "))
                                 .font(.footnote).foregroundStyle(Theme.secondary)
+                                .monospacedDigit()
                         }
                     }
                     .onDelete { offsets in
@@ -234,7 +283,12 @@ struct RecordsView: View {
                     Button("Prepare CSV export") { exportURLs = (try? CSVExport.write(context: context)) ?? [] }
                         .frame(minHeight: 44)
                     if !exportURLs.isEmpty {
-                        ShareLink(items: exportURLs) { Label("Share the two CSV files", systemImage: "square.and.arrow.up") }
+                        ShareLink(items: exportURLs) {
+                            HStack(spacing: 6) {
+                                Image(systemName: "square.and.arrow.up")
+                                Text("Share the two CSV files")
+                            }
+                        }
                             .frame(minHeight: 44)
                     }
                 } header: {
@@ -246,7 +300,8 @@ struct RecordsView: View {
             }
             .themedList()
             .navigationTitle("Records")
-            .toolbar { ToolbarItem(placement: .principal) { HomeSwitcher() } }
+            .navigationBarTitleDisplayMode(.large)
+            .toolbar { HomeSwitcherToolbar() }
             .task { remindersAllowed = await Notifications.isAllowed() }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active { Task { remindersAllowed = await Notifications.isAllowed() } }

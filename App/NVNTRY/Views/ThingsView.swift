@@ -33,6 +33,12 @@ struct ThingsView: View {
                     }
                     .listRowBackground(Theme.labelGround)
                 }
+                if !matchingVehicles.isEmpty {
+                    Section("Vehicles") {
+                        ForEach(matchingVehicles) { ItemRow(item: $0) }
+                    }
+                    .listRowBackground(Theme.labelGround)
+                }
             }
             .overlay {
                 if (home?.sortedSpaces.flatMap { $0.activeItems } ?? []).isEmpty && archived.isEmpty {
@@ -43,8 +49,9 @@ struct ThingsView: View {
             .searchable(text: $search, prompt: "Search things")
             .themedList()
             .navigationTitle("Things")
-            .toolbar { ToolbarItem(placement: .principal) { HomeSwitcher() } }
+            .navigationBarTitleDisplayMode(.large)
             .toolbar {
+                HomeSwitcherToolbar()
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { showAdd = true } label: { Label("Add", systemImage: "plus") }
                 }
@@ -58,10 +65,30 @@ struct ThingsView: View {
     private func filtered(_ list: [Item]) -> [Item] {
         let query = search.trimmingCharacters(in: .whitespaces)
         guard !query.isEmpty else { return list }
-        return list.filter {
-            $0.name.localizedCaseInsensitiveContains(query) ||
-                $0.make.localizedCaseInsensitiveContains(query) ||
-                $0.modelNumber.localizedCaseInsensitiveContains(query)
+        return list.filter { item in
+            item.name.localizedCaseInsensitiveContains(query) ||
+                item.make.localizedCaseInsensitiveContains(query) ||
+                item.modelNumber.localizedCaseInsensitiveContains(query) ||
+                item.serial.localizedCaseInsensitiveContains(query) ||
+                item.notes.localizedCaseInsensitiveContains(query) ||
+                item.allUpkeeps.contains {
+                    $0.title.localizedCaseInsensitiveContains(query) || $0.detail.localizedCaseInsensitiveContains(query)
+                }
+        }
+    }
+
+    private var matchingVehicles: [Item] {
+        let query = search.trimmingCharacters(in: .whitespaces)
+        guard !query.isEmpty else { return [] }
+        return (home?.activeVehicles ?? []).filter { vehicle in
+            vehicle.name.localizedCaseInsensitiveContains(query) ||
+                vehicle.make.localizedCaseInsensitiveContains(query) ||
+                vehicle.modelNumber.localizedCaseInsensitiveContains(query) ||
+                vehicle.serial.localizedCaseInsensitiveContains(query) ||
+                vehicle.notes.localizedCaseInsensitiveContains(query) ||
+                vehicle.allUpkeeps.contains {
+                    $0.title.localizedCaseInsensitiveContains(query) || $0.detail.localizedCaseInsensitiveContains(query)
+                }
         }
     }
 }

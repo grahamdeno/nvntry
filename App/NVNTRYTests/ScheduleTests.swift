@@ -58,8 +58,26 @@ final class ScheduleTests: XCTestCase {
         XCTAssertEqual(CSVExport.escape("Say \"hi\""), "\"Say \"\"hi\"\"\"")
         XCTAssertEqual(CSVExport.escape("Plain"), "Plain")
         let csv = CSVExport.make(rows: [["Kitchen"]])
-        XCTAssertTrue(csv.hasPrefix("Space,Level,Name"))
+        XCTAssertTrue(csv.hasPrefix("Home,Space,Level,Name"))
         XCTAssertTrue(csv.hasSuffix("Kitchen\n"))
+        XCTAssertEqual(CSVExport.historyHeader.first, "Home")
+    }
+
+    func testHouseWalkQuestionReadsNaturally() {
+        XCTAssertEqual(Schedule.lastDoneQuestion(for: "Clean the dishwasher filter"),
+                       "When did you last clean the dishwasher filter?")
+        XCTAssertEqual(Schedule.lastDoneQuestion(for: "Replace the HVAC filter"),
+                       "When did you last replace the HVAC filter?")
+        XCTAssertEqual(Schedule.lastDoneQuestion(for: "Oil change"),
+                       "When did you last do the oil change?")
+        XCTAssertEqual(Schedule.lastDoneQuestion(for: "Test smoke and CO alarms"),
+                       "When did you last test smoke and CO alarms?")
+    }
+
+    func testMoneyUsesTwoDecimals() {
+        let whole = Money.text(189)
+        XCTAssertTrue(whole.contains("189.00") || whole.contains("189,00"), whole)
+        XCTAssertTrue(Money.text(54.99).contains("54.99") || Money.text(54.99).contains("54,99"))
     }
 
     func testDefaultsAreSane() {

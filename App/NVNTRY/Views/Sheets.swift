@@ -15,7 +15,7 @@ struct AddSheet: View {
     @State private var category = ""
     @State private var spaceID: PersistentIdentifier?
     @State private var purchaseDate: Date?
-    @State private var price: Double = 0
+    @State private var priceText = ""
 
     private var home: Place? { preselectedSpace?.place ?? CurrentHome.pick(places, id: currentHomeID) }
     private var spaces: [Space] { home?.sortedSpaces ?? [] }
@@ -51,9 +51,10 @@ struct AddSheet: View {
                     Section {
                         OptionalDateRow(title: "Purchase date", date: $purchaseDate)
                         LabeledContent("Price") {
-                            TextField("Price", value: $price, format: .currency(code: Money.code))
+                            TextField("Optional", text: $priceText)
                                 .keyboardType(.decimalPad)
                                 .multilineTextAlignment(.trailing)
+                                .monospacedDigit()
                         }
                     }
                     .listRowBackground(Theme.labelGround)
@@ -86,6 +87,7 @@ struct AddSheet: View {
         switch kind {
         case .thing:
             let space = spaces.first { $0.persistentModelID == spaceID }
+            let price = Double(priceText.replacingOccurrences(of: "[^0-9.]", with: "", options: .regularExpression)) ?? 0
             Actions.addThing(name: trimmed, category: category, to: space, purchaseDate: purchaseDate, price: price, in: context)
         case .space:
             if let home { Actions.addSpace(named: trimmed, to: home, in: context) }
@@ -145,7 +147,7 @@ struct LogWorkSheet: View {
     @State private var upkeepID: String = ""
     @State private var title = ""
     @State private var date = Date()
-    @State private var cost: Double = 0
+    @State private var costText = ""
     @State private var note = ""
 
     var body: some View {
@@ -161,9 +163,10 @@ struct LogWorkSheet: View {
                 }
                 DatePicker("Date", selection: $date, in: ...Date(), displayedComponents: .date)
                 LabeledContent("Cost") {
-                    TextField("Cost", value: $cost, format: .currency(code: Money.code))
+                    TextField("Optional", text: $costText)
                         .keyboardType(.decimalPad)
                         .multilineTextAlignment(.trailing)
+                        .monospacedDigit()
                 }
                 TextField("Note, like the part number", text: $note, axis: .vertical)
                 }
@@ -183,6 +186,7 @@ struct LogWorkSheet: View {
     }
 
     private func save() {
+        let cost = Double(costText.replacingOccurrences(of: "[^0-9.]", with: "", options: .regularExpression)) ?? 0
         if let upkeep = item.sortedUpkeeps.first(where: { $0.uid == upkeepID }) {
             Actions.markDone(upkeep, cost: cost, note: note, date: date, in: context)
         } else {

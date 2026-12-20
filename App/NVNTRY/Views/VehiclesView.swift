@@ -49,11 +49,24 @@ struct HomeSwitcher: View {
     }
 }
 
+/// Secondary tabs keep a native large title. The home switcher appears only when there is more than one home.
+struct HomeSwitcherToolbar: ToolbarContent {
+    @Query(sort: \Place.createdAt) private var places: [Place]
+
+    @ToolbarContentBuilder
+    var body: some ToolbarContent {
+        if CurrentHome.homes(places).count > 1 {
+            ToolbarItem(placement: .topBarLeading) { HomeSwitcher() }
+        }
+    }
+}
+
 struct AddHomeSheet: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     @AppStorage(CurrentHome.key) private var currentHomeID = ""
     @AppStorage("needsHouseWalk") private var needsHouseWalk = false
+    @AppStorage("launchWalkAfterSetup") private var launchWalkAfterSetup = false
     @State private var name = ""
     @State private var isHouse = true
     @State private var withTypical = true
@@ -85,7 +98,10 @@ struct AddHomeSheet: View {
                         let home = Actions.makeHome(name: name.trimmingCharacters(in: .whitespaces),
                                                     isHouse: isHouse, picked: picked, in: context)
                         currentHomeID = home.uid
-                        if withTypical { needsHouseWalk = true }
+                        if withTypical {
+                            needsHouseWalk = true
+                            launchWalkAfterSetup = true
+                        }
                         dismiss()
                     }
                     .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
@@ -100,14 +116,26 @@ struct VehiclesView: View {
     @Query(sort: \Place.createdAt) private var places: [Place]
     @AppStorage(CurrentHome.key) private var currentHomeID = ""
     @State private var showAdd = false
+    @State private var search = ""
 
     private var home: Place? { CurrentHome.pick(places, id: currentHomeID) }
+
+    private func matches(_ vehicle: Item) -> Bool {
+        let query = search.trimmingCharacters(in: .whitespaces)
+        guard !query.isEmpty else { return true }
+        return vehicle.name.localizedCaseInsensitiveContains(query)
+            || vehicle.make.localizedCaseInsensitiveContains(query)
+            || vehicle.modelNumber.localizedCaseInsensitiveContains(query)
+            || vehicle.serial.localizedCaseInsensitiveContains(query)
+            || vehicle.notes.localizedCaseInsensitiveContains(query)
+            || vehicle.allUpkeeps.contains { $0.title.localizedCaseInsensitiveContains(query) || $0.detail.localizedCaseInsensitiveContains(query) }
+    }
 
     var body: some View {
         NavigationStack {
             List {
-                let vehicles = home?.activeVehicles ?? []
-                if vehicles.isEmpty {
+                let vehicles = (home?.activeVehicles ?? []).filter(matches)
+                if vehicles.isEmpty && search.trimmingCharacters(in: .whitespaces).isEmpty {
                     Section {
                         VStack(alignment: .leading, spacing: 8) {
                             Text("No vehicles yet").font(.headline)
@@ -132,7 +160,7 @@ struct VehiclesView: View {
                     }
                     .listRowBackground(Theme.labelGround)
                 }
-                let gone = (home?.vehicles ?? []).filter { !$0.isActive }
+                let gone = (home?.vehicles ?? []).filter { !$0.isActive }.filter(matches)
                 if !gone.isEmpty {
                     Section("Owned before") {
                         ForEach(gone) { VehicleRow(vehicle: $0) }
@@ -142,13 +170,15 @@ struct VehiclesView: View {
             }
             .themedList()
             .navigationTitle("Vehicles")
+            .navigationBarTitleDisplayMode(.large)
             .toolbar {
-                ToolbarItem(placement: .principal) { HomeSwitcher() }
+                HomeSwitcherToolbar()
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { showAdd = true } label: { Label("Add a vehicle", systemImage: "plus") }
                         .disabled(home == nil)
                 }
             }
+            .searchable(text: $search, prompt: "Search vehicles")
             .sheet(isPresented: $showAdd) {
                 if let home { AddVehicleSheet(home: home) }
             }
@@ -168,7 +198,7 @@ struct VehicleRow: View {
                 let miles = vehicle.odometer > 0 ? "\(Int(vehicle.odometer).formatted()) mi" : ""
                 let line = [details, miles].filter { !$0.isEmpty }.joined(separator: " · ")
                 if !line.isEmpty {
-                    Text(line).font(.footnote).foregroundStyle(Theme.secondary)
+                    Text(line).font(.footnote).foregroundStyle(Theme.secondary).monospacedDigit()
                 }
                 if !vehicle.isActive {
                     Text("Owned before").font(.footnote).foregroundStyle(Theme.secondary)
@@ -237,15 +267,19 @@ struct OdometerSection: View {
     var body: some View {
         Section("Mileage") {
             LabeledContent("Odometer", value: vehicle.odometer > 0 ? "\(Int(vehicle.odometer).formatted()) mi" : "Not set")
+                .monospacedDigit()
             if let updated = vehicle.odometerUpdated {
                 LabeledContent("Last updated", value: updated.formatted(date: .abbreviated, time: .omitted))
+                    .monospacedDigit()
             }
             if let rate = vehicle.milesPerDay {
                 LabeledContent("Driving", value: "About \(Int(rate * 365).formatted()) mi a year")
+                    .monospacedDigit()
             }
             HStack {
                 TextField("New reading", value: $reading, format: .number)
                     .keyboardType(.numberPad)
+                    .monospacedDigit()
                 Button("Update") {
                     if let reading { Actions.updateOdometer(vehicle, to: reading, in: context) }
                     reading = nil
