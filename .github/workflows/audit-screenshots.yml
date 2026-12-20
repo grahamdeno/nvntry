@@ -1,0 +1,167 @@
+name: audit-screenshots
+# Design audit only: runs NVNTRYUITests on an iPhone Simulator and saves screenshots.
+# Lives on the throwaway branch audit/simulator-screenshots. Never uploads to TestFlight.
+on:
+  push:
+    branches: [audit/simulator-screenshots]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: audit-screenshots
+  cancel-in-progress: true
+
+jobs:
+  screenshots:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Privacy guard
+        run: |
+          python3 -I scripts/privacy_guard.py selftest
+          python3 -I scripts/privacy_guard.py check
+
+      - name: Select Xcode 26
+        run: |
+          XC=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          if [ -z "$XC" ]; then echo '::error::Xcode 26 is unavailable'; exit 1; fi
+          sudo xcode-select -s "$XC"
+          xcodebuild -version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate project
+        run: xcodegen generate
+
+      - name: Pick and boot an iPhone simulator
+        id: sim
+        run: |
+          xcrun simctl list devices available -j > /tmp/devices.json
+          python3 - <<'PY' > /tmp/sim.txt
+          import json
+          data = json.load(open('/tmp/devices.json'))['devices']
+          phones = []
+          for runtime, devs in data.items():
+              if 'iOS' not in runtime:
+                  continue
+              ver = runtime.rsplit('iOS-', 1)[-1]
+              for d in devs:
+                  if d.get('isAvailable') and d['name'].startswith('iPhone'):
+                      phones.append((ver, d['name'], d['udid']))
+          phones.sort(key=lambda p: [int(x) for x in p[0].split('-') if x.isdigit()], reverse=True)
+          pick = None
+          for name in ['iPhone 16 Pro', 'iPhone 17 Pro', 'iPhone 16', 'iPhone 17']:
+              pick = next((p for p in phones if p[1] == name), None)
+              if pick:
+                  break
+          if not pick and phones:
+              pick = phones[0]
+          print(pick[2])
+          print(pick[1])
+          print(pick[0])
+          PY
+          UDID=$(sed -n 1p /tmp/sim.txt)
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+          echo "name=$(sed -n 2p /tmp/sim.txt) iOS $(sed -n 3p /tmp/sim.txt)" >> "$GITHUB_OUTPUT"
+          echo "Simulator: $(sed -n 2p /tmp/sim.txt), iOS $(sed -n 3p /tmp/sim.txt), $UDID"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl ui "$UDID" appearance light || true
+          xcrun simctl spawn "$UDID" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true || true
+          xcrun simctl status_bar "$UDID" override --time "9:41" --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100 || true
+
+      - name: Run screenshot UI tests
+        id: test
+        env:
+          TEST_RUNNER_AUDIT_OUT: ${{ github.workspace }}/audit-out
+        run: |
+          mkdir -p audit-out ci-artifacts
+          status=0
+          xcodebuild test \
+            -project NVNTRY.xcodeproj \
+            -scheme NVNTRYUITests \
+            -destination "id=${{ steps.sim.outputs.udid }}" \
+            -resultBundlePath ci-artifacts/Audit.xcresult \
+            -derivedDataPath build/dd \
+            -parallel-testing-enabled NO \
+            CODE_SIGNING_ALLOWED=NO \
+            > ci-artifacts/build.log 2>&1 || status=$?
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+          echo "xcodebuild exit status: $status"
+          grep -E "error:|Test Case .*(passed|failed)|XCTAssert|Not found:|\*\* TEST|Executed" ci-artifacts/build.log | grep -v CoreData | tail -150 || true
+          grep -E "warning:" ci-artifacts/build.log | grep -v CoreData | sort -u | head -60 > ci-artifacts/warnings.txt || true
+          echo "Unique warnings: $(wc -l < ci-artifacts/warnings.txt)"
+          cat ci-artifacts/warnings.txt
+          if [ "$status" != "0" ]; then tail -n 80 ci-artifacts/build.log | grep -v CoreData; fi
+
+      - name: Collect screenshots
+        if: always()
+        run: |
+          mkdir -p audit-screenshots
+          cp audit-out/*.png audit-screenshots/ 2>/dev/null || true
+          cp /tmp/nvntry-audit-screenshots/*.png audit-screenshots/ 2>/dev/null || true
+          if [ -z "$(ls audit-screenshots/*.png 2>/dev/null)" ] && [ -d ci-artifacts/Audit.xcresult ]; then
+            echo "No PNGs written directly; exporting attachments from the result bundle."
+            xcrun xcresulttool export attachments --path ci-artifacts/Audit.xcresult --output-path /tmp/attach || true
+            python3 - <<'PY'
+          import json, os, re, shutil
+          root = '/tmp/attach'
+          manifest = os.path.join(root, 'manifest.json')
+          if os.path.exists(manifest):
+              for test in json.load(open(manifest)):
+                  for a in test.get('attachments', []):
+                      name = a.get('suggestedHumanReadableName', a['exportedFileName'])
+                      m = re.match(r'^(.+?)_\d+_[0-9A-Fa-f-]+\.png$', name)
+                      base = m.group(1) if m else os.path.splitext(name)[0]
+                      shutil.copy(os.path.join(root, a['exportedFileName']), os.path.join('audit-screenshots', base + '.png'))
+          PY
+          fi
+          {
+            echo "run: ${{ github.run_id }} attempt ${{ github.run_attempt }}"
+            echo "commit: ${{ github.sha }}"
+            echo "simulator: ${{ steps.sim.outputs.name }}"
+            xcodebuild -version | head -1
+            echo "xcodebuild status: ${{ steps.test.outputs.status }}"
+          } > audit-screenshots/RUN.txt
+          cp ci-artifacts/warnings.txt audit-screenshots/warnings.txt 2>/dev/null || true
+          ls -la audit-screenshots
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nvntry-audit-screenshots
+          path: audit-screenshots/
+          retention-days: 14
+          if-no-files-found: warn
+
+      - name: Upload diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nvntry-audit-diagnostics-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ci-artifacts/
+          retention-days: 7
+          if-no-files-found: warn
+
+      - name: Commit screenshots to this branch
+        if: always() && github.ref == 'refs/heads/audit/simulator-screenshots'
+        run: |
+          if [ -z "$(ls audit-screenshots/*.png 2>/dev/null)" ]; then echo "No screenshots to commit."; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm -r -q --cached audit-screenshots 2>/dev/null || true
+          git add audit-screenshots
+          git commit -q -m "Audit screenshots from run ${{ github.run_id }} [skip ci]" || { echo "Nothing new to commit."; exit 0; }
+          git push origin HEAD:refs/heads/audit/simulator-screenshots
+
+      - name: Fail if the UI tests failed
+        if: steps.test.outputs.status != '0'
+        run: |
+          echo "::error::xcodebuild test exited with ${{ steps.test.outputs.status }} (screenshots that were captured are still saved)."
+          exit 1

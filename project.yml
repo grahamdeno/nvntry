@@ -47,7 +47,29 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.grahamdeno.nvntry.tests
         GENERATE_INFOPLIST_FILE: YES
+  NVNTRYUITests:
+    # Design-audit screenshots only (audit/simulator-screenshots branch).
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - App/NVNTRYUITests
+    dependencies:
+      - target: NVNTRY
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.grahamdeno.nvntry.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: NVNTRY
 schemes:
+  NVNTRYUITests:
+    build:
+      targets:
+        NVNTRY: all
+        NVNTRYUITests: [test]
+    test:
+      config: Debug
+      targets:
+        - NVNTRYUITests
   NVNTRY:
     build:
       targets:

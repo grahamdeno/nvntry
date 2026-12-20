@@ -7,6 +7,19 @@ struct NVNTRYApp: App {
 
     init() {
         let schema = Schema([Place.self, Space.self, Item.self, Upkeep.self, WorkLog.self])
+        #if DEBUG
+        // Design-audit screenshots: a seeded store in memory, no iCloud.
+        if let scenario = AuditScenario.current {
+            let memory = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)
+            do {
+                container = try ModelContainer(for: schema, configurations: memory)
+            } catch {
+                fatalError("NVNTRY could not open its audit store: \(error)")
+            }
+            AuditSeed.prepare(scenario, in: container.mainContext)
+            return
+        }
+        #endif
         // Unit tests run unsigned, without iCloud entitlements: use a store in memory only.
         if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil {
             let memory = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)
@@ -35,6 +48,7 @@ struct NVNTRYApp: App {
         WindowGroup {
             RootView()
                 .tint(Theme.platinum)
+                .auditEnvironment()
         }
         .modelContainer(container)
     }

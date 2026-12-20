@@ -6,7 +6,7 @@ struct RootView: View {
     @Environment(\.modelContext) private var context
     @Query private var places: [Place]
     @ObservedObject private var status = AppStatus.shared
-    @State private var waitedForCloud = FileManager.default.ubiquityIdentityToken == nil
+    @State private var waitedForCloud = FileManager.default.ubiquityIdentityToken == nil || AuditScenario.isActive
     @State private var costLog: WorkLog?
 
     var body: some View {
