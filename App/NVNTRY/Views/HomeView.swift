@@ -10,8 +10,10 @@ struct HomeView: View {
     @AppStorage("houseWalkOffered") private var houseWalkOffered = false
     @AppStorage(CurrentHome.key) private var currentHomeID = ""
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.dueSoonLeadDays) private var soonDays
     @State private var path = NavigationPath()
     @State private var showAdd = false
+    @State private var showSettings = false
     @State private var showScan = false
     @State private var showWalk = false
     @State private var walkOnlyRecent = false
@@ -22,7 +24,8 @@ struct HomeView: View {
 
     /// One task at a time: the soonest upkeep on anything still owned at this home, vehicles included.
     private var queue: [Upkeep] {
-        upkeeps.filter { $0.isActive && $0.item?.home == home }.sorted { $0.nextDue < $1.nextDue }
+        let _ = soonDays
+        return upkeeps.filter { $0.isActive && $0.item?.home == home }.sorted { $0.nextDue < $1.nextDue }
     }
 
     var body: some View {
@@ -53,7 +56,11 @@ struct HomeView: View {
                         Label("Add", systemImage: "plus")
                     }
                 }
+                ToolbarItem(placement: .topBarTrailing) {
+                    SettingsToolbarButton(showSettings: $showSettings)
+                }
             }
+            .sheet(isPresented: $showSettings) { SettingsView() }
             .sheet(isPresented: $showAdd) { AddSheet() }
             .sheet(isPresented: $showModel) {
                 NavigationStack {

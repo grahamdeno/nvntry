@@ -247,7 +247,7 @@ final class Upkeep {
     var intervalText: String {
         let months = "every \(intervalMonths) mo"
         guard intervalMiles > 0 else { return months }
-        return months + " or \(Int(intervalMiles).formatted()) mi"
+        return months + " or \(DistanceUnit.current.format(miles: intervalMiles))"
     }
 
     var isActive: Bool { item?.isActive ?? false }

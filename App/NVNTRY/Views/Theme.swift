@@ -143,6 +143,26 @@ enum Money {
     }
 }
 
+private struct DueSoonLeadDaysKey: EnvironmentKey {
+    static let defaultValue = ReminderPreferences.defaultSoonDays
+}
+
+private struct DistanceUnitRawKey: EnvironmentKey {
+    static let defaultValue = DistanceUnit.miles.rawValue
+}
+
+extension EnvironmentValues {
+    var dueSoonLeadDays: Int {
+        get { self[DueSoonLeadDaysKey.self] }
+        set { self[DueSoonLeadDaysKey.self] = newValue }
+    }
+
+    var distanceUnitRaw: String {
+        get { self[DistanceUnitRawKey.self] }
+        set { self[DistanceUnitRawKey.self] = newValue }
+    }
+}
+
 extension View {
     /// Lists and forms on the app's ground color, with rows on the card color.
     func themedList() -> some View {

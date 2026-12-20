@@ -115,7 +115,10 @@ struct AddHomeSheet: View {
 struct VehiclesView: View {
     @Query(sort: \Place.createdAt) private var places: [Place]
     @AppStorage(CurrentHome.key) private var currentHomeID = ""
+    @Environment(\.dueSoonLeadDays) private var soonDays
+    @Environment(\.distanceUnitRaw) private var distanceUnitRaw
     @State private var showAdd = false
+    @State private var showSettings = false
     @State private var search = ""
 
     private var home: Place? { CurrentHome.pick(places, id: currentHomeID) }
@@ -134,12 +137,14 @@ struct VehiclesView: View {
     var body: some View {
         NavigationStack {
             List {
+                let _ = soonDays
+                let _ = distanceUnitRaw
                 let vehicles = (home?.activeVehicles ?? []).filter(matches)
                 if vehicles.isEmpty && search.trimmingCharacters(in: .whitespaces).isEmpty {
                     Section {
                         VStack(alignment: .leading, spacing: 8) {
                             Text("No vehicles yet").font(.headline)
-                            Text("Add a car, truck, motorcycle or boat kept at \(home?.name ?? "this home"). NVNTRY tracks service by months or miles, whichever comes first.")
+                            Text("Add a car, truck, motorcycle or boat kept at \(home?.name ?? "this home"). NVNTRY tracks service by months or \(DistanceUnit.current == .kilometers ? "kilometers" : "miles"), whichever comes first.")
                                 .font(.subheadline)
                                 .foregroundStyle(Theme.secondary)
                             Button {
@@ -177,8 +182,12 @@ struct VehiclesView: View {
                     Button { showAdd = true } label: { Label("Add a vehicle", systemImage: "plus") }
                         .disabled(home == nil)
                 }
+                ToolbarItem(placement: .topBarTrailing) {
+                    SettingsToolbarButton(showSettings: $showSettings)
+                }
             }
             .searchable(text: $search, prompt: "Search vehicles")
+            .sheet(isPresented: $showSettings) { SettingsView() }
             .sheet(isPresented: $showAdd) {
                 if let home { AddVehicleSheet(home: home) }
             }
@@ -195,7 +204,7 @@ struct VehicleRow: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(vehicle.name).font(.body.weight(.semibold))
                 let details = [vehicle.make, vehicle.modelNumber].filter { !$0.isEmpty }.joined(separator: " ")
-                let miles = vehicle.odometer > 0 ? "\(Int(vehicle.odometer).formatted()) mi" : ""
+                let miles = vehicle.odometer > 0 ? DistanceUnit.current.format(miles: vehicle.odometer) : ""
                 let line = [details, miles].filter { !$0.isEmpty }.joined(separator: " · ")
                 if !line.isEmpty {
                     Text(line).font(.footnote).foregroundStyle(Theme.secondary).monospacedDigit()
@@ -216,11 +225,14 @@ struct AddVehicleSheet: View {
     @Environment(\.dismiss) private var dismiss
     let home: Place
 
+    @AppStorage(DistanceUnit.key) private var distanceRaw = DistanceUnit.miles.rawValue
     @State private var name = ""
     @State private var make = ""
     @State private var model = ""
     @State private var odometer: Double = 0
     @State private var withUpkeep = true
+
+    private var unit: DistanceUnit { DistanceUnit.resolved(distanceRaw) }
 
     var body: some View {
         NavigationStack {
@@ -230,13 +242,14 @@ struct AddVehicleSheet: View {
                     TextField("Make", text: $make)
                     TextField("Model", text: $model)
                     LabeledContent("Odometer") {
-                        TextField("Miles", value: $odometer, format: .number)
+                        TextField(unit.entryPrompt, value: $odometer, format: .number)
                             .keyboardType(.numberPad)
                             .multilineTextAlignment(.trailing)
+                            .monospacedDigit()
                     }
                     Toggle("Add typical upkeep", isOn: $withUpkeep)
                 } footer: {
-                    Text("Oil, tires, filters, wipers and registration, by months or miles, whichever comes first. Update the odometer now and then and NVNTRY learns how much you drive.")
+                    Text("Oil, tires, filters, wipers and registration, by months or \(unit == .kilometers ? "kilometers" : "miles"), whichever comes first. Update the odometer now and then and NVNTRY learns how much you drive.")
                 }
                 .listRowBackground(Theme.labelGround)
             }
@@ -248,7 +261,7 @@ struct AddVehicleSheet: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Add") {
                         Actions.addVehicle(name: name.trimmingCharacters(in: .whitespaces), make: make, model: model,
-                                           odometer: odometer, withUpkeep: withUpkeep, to: home, in: context)
+                                           odometer: unit.miles(fromDisplay: odometer), withUpkeep: withUpkeep, to: home, in: context)
                         dismiss()
                     }
                     .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
@@ -262,18 +275,21 @@ struct AddVehicleSheet: View {
 struct OdometerSection: View {
     @Environment(\.modelContext) private var context
     let vehicle: Item
+    @AppStorage(DistanceUnit.key) private var distanceRaw = DistanceUnit.miles.rawValue
     @State private var reading: Double?
 
+    private var unit: DistanceUnit { DistanceUnit.resolved(distanceRaw) }
+
     var body: some View {
-        Section("Mileage") {
-            LabeledContent("Odometer", value: vehicle.odometer > 0 ? "\(Int(vehicle.odometer).formatted()) mi" : "Not set")
+        Section(unit == .kilometers ? "Kilometers" : "Mileage") {
+            LabeledContent("Odometer", value: vehicle.odometer > 0 ? unit.format(miles: vehicle.odometer) : "Not set")
                 .monospacedDigit()
             if let updated = vehicle.odometerUpdated {
                 LabeledContent("Last updated", value: updated.formatted(date: .abbreviated, time: .omitted))
                     .monospacedDigit()
             }
             if let rate = vehicle.milesPerDay {
-                LabeledContent("Driving", value: "About \(Int(rate * 365).formatted()) mi a year")
+                LabeledContent("Driving", value: unit.formatPerYear(milesPerDay: rate))
                     .monospacedDigit()
             }
             HStack {
@@ -281,7 +297,7 @@ struct OdometerSection: View {
                     .keyboardType(.numberPad)
                     .monospacedDigit()
                 Button("Update") {
-                    if let reading { Actions.updateOdometer(vehicle, to: reading, in: context) }
+                    if let reading { Actions.updateOdometer(vehicle, to: unit.miles(fromDisplay: reading), in: context) }
                     reading = nil
                 }
                 .buttonStyle(.bordered)

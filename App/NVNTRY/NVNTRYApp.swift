@@ -4,6 +4,7 @@ import SwiftUI
 @main
 struct NVNTRYApp: App {
     let container: ModelContainer
+    @AppStorage(AppearancePreference.key) private var appearanceMode = AppearancePreference.system.rawValue
 
     init() {
         let schema = Schema([Place.self, Space.self, Item.self, Upkeep.self, WorkLog.self, Attachment.self])
@@ -35,6 +36,7 @@ struct NVNTRYApp: App {
         WindowGroup {
             RootView()
                 .tint(Theme.accent)
+                .preferredColorScheme(AppearancePreference.resolved(appearanceMode).colorScheme)
         }
         .modelContainer(container)
     }

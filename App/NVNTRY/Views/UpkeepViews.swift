@@ -6,11 +6,13 @@ struct AllUpkeepView: View {
     @Query private var upkeeps: [Upkeep]
     @Query(sort: \Place.createdAt) private var places: [Place]
     @AppStorage(CurrentHome.key) private var currentHomeID = ""
+    @Environment(\.dueSoonLeadDays) private var soonDays
     @State private var editing: Upkeep?
 
     private var home: Place? { CurrentHome.pick(places, id: currentHomeID) }
     private var active: [Upkeep] {
-        upkeeps.filter { $0.isActive && $0.item?.home == home }.sorted { $0.nextDue < $1.nextDue }
+        let _ = soonDays
+        return upkeeps.filter { $0.isActive && $0.item?.home == home }.sorted { $0.nextDue < $1.nextDue }
     }
 
     var body: some View {
@@ -112,7 +114,12 @@ struct EditUpkeepSheet: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     @Bindable var upkeep: Upkeep
+    @AppStorage(DistanceUnit.key) private var distanceRaw = DistanceUnit.miles.rawValue
     @State private var confirmDelete = false
+    @State private var intervalDisplay: Double = 0
+    @State private var lastDoneDisplay: Double = 0
+
+    private var unit: DistanceUnit { DistanceUnit.resolved(distanceRaw) }
 
     var body: some View {
         NavigationStack {
@@ -122,13 +129,13 @@ struct EditUpkeepSheet: View {
                     Stepper("Every \(upkeep.intervalMonths) months", value: $upkeep.intervalMonths, in: 1...120)
                     if upkeep.item?.vehicleRoot != nil {
                         LabeledContent("Or every") {
-                            TextField("Miles", value: $upkeep.intervalMiles, format: .number)
+                            TextField(unit.entryPrompt, value: $intervalDisplay, format: .number)
                                 .keyboardType(.numberPad)
                                 .multilineTextAlignment(.trailing)
                                 .monospacedDigit()
                         }
-                        LabeledContent("Miles when last done") {
-                            TextField("Miles", value: $upkeep.lastDoneMiles, format: .number)
+                        LabeledContent("\(unit.entryPrompt) when last done") {
+                            TextField(unit.entryPrompt, value: $lastDoneDisplay, format: .number)
                                 .keyboardType(.numberPad)
                                 .multilineTextAlignment(.trailing)
                                 .monospacedDigit()
@@ -158,10 +165,18 @@ struct EditUpkeepSheet: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") {
+                        if upkeep.item?.vehicleRoot != nil {
+                            upkeep.intervalMiles = unit.miles(fromDisplay: intervalDisplay)
+                            upkeep.lastDoneMiles = unit.miles(fromDisplay: lastDoneDisplay)
+                        }
                         Actions.save(context)
                         dismiss()
                     }
                 }
+            }
+            .onAppear {
+                intervalDisplay = unit.displayValue(fromMiles: upkeep.intervalMiles)
+                lastDoneDisplay = unit.displayValue(fromMiles: upkeep.lastDoneMiles)
             }
             .confirmationDialog("Delete \(upkeep.title)?", isPresented: $confirmDelete, titleVisibility: .visible) {
                 Button("Delete", role: .destructive) {
