@@ -1,0 +1,5 @@
+run: 50561788221 attempt 1
+commit: 17f864ce6c5e7edf6b6e088cc4cc1235aaba795d
+simulator: iPhone 17 Pro iOS 26-5
+Xcode 26.6
+xcodebuild status: 0
